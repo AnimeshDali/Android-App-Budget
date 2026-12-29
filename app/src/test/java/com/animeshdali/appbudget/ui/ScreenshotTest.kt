@@ -12,6 +12,9 @@
 //   the images land in app/build/outputs/roborazzi/
 package com.animeshdali.appbudget.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -94,6 +97,22 @@ class ScreenshotTest {
         captureRoboImage("build/outputs/roborazzi/moment-no-permission.png") {
             AppBudgetTheme(darkTheme = true) {
                 Moment(status = null, usageAccess = false)
+            }
+        }
+    }
+
+    // The largest font setting is where a layout usually breaks, and nothing else in this
+    // project would show it. Two times is Android's maximum for accessibility font size.
+    @Test
+    fun `the hero at the largest font setting, dark`() {
+        captureRoboImage("build/outputs/roborazzi/moment-large-font.png") {
+            val base = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = base.density, fontScale = 2f),
+            ) {
+                AppBudgetTheme(darkTheme = true) {
+                    Moment(status = status(usedTodayMinutes = 11, usedWeekMinutes = 64), usageAccess = true)
+                }
             }
         }
     }
