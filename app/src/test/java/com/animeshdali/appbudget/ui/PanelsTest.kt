@@ -1,70 +1,47 @@
-// Presses the page's big buttons and the questions they open, and draws each to a PNG file.
-// Input  is fabricated: two blocked apps, ten to choose from, and coloured squares for icons.
-// Output is a pass or a failure per case, and build/outputs/roborazzi/panel-*.png when the
-//        build is run with -Proborazzi.test.record=true.
+// Presses the page's big buttons and the questions they open, first each on its own and then
+// on the app's real screen.
+// Input  is fabricated settings, stored by the test.
+// Output is a pass or a failure per case.
 //
-// Usage: gradle :app:test -Proborazzi.test.record=true
+// Usage: gradle :app:test
 package com.animeshdali.appbudget.ui
 
 import android.app.Application
 import android.content.ComponentName
-import android.graphics.Bitmap
+import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
-import com.github.takahirom.roborazzi.captureRoboImage
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
-import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.util.concurrent.TimeUnit
-
-private val APPS = listOf(
-    "Instagram", "Reddit", "Airbnb", "Alta Open", "Amazon Alexa", "Amazon Shopping", "Amex",
-    "Authenticator", "Back Market", "Calendar",
-).map { InstalledApp(packageName = "app." + it.lowercase().replace(" ", ""), label = it) }
-
-private val CHOSEN = setOf("app.instagram", "app.reddit")
-
-// Stands in for an app's icon: a plain square in a colour that depends on its name.
-private val ICON: @Composable (String) -> ImageBitmap? = { name ->
-    Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888).apply {
-        eraseColor(android.graphics.Color.HSVToColor(floatArrayOf((name.hashCode() and 1023) % 360f, 0.6f, 0.9f)))
-    }.asImageBitmap()
-}
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -82,6 +59,12 @@ class PanelsTest {
         }
     }).around(compose)
 
+    // A button waits a moment, to be seen springing back, before it does its job.
+    private fun settle() {
+        compose.mainClock.advanceTimeBy(600L)
+        compose.waitForIdle()
+    }
+
     private val lockInPanel get() = compose.onNode(hasText("Lock") and hasClickAction())
 
     @Test
@@ -92,12 +75,12 @@ class PanelsTest {
         }
         lockInPanel.assertIsNotEnabled()
         compose.onNodeWithText("7 days").performClick()
-        compose.waitForIdle()
+        settle()
         assertNull("choosing is not locking", locked)
         val week = TimeUnit.DAYS.toMillis(7)
         compose.onNodeWithText("Locked until end $week").assertExists()
         lockInPanel.assertIsEnabled().performClick()
-        compose.waitForIdle()
+        settle()
         assertEquals(week, locked)
     }
 
@@ -110,7 +93,7 @@ class PanelsTest {
         }
         compose.onNodeWithText("30 days").performClick()
         compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
+        settle()
         assertEquals(true to false, gone to locked)
     }
 
@@ -120,7 +103,7 @@ class PanelsTest {
         var until by mutableStateOf<String?>(null)
         compose.setContent { AppBudgetTheme(darkTheme = true) { LockButton(until = until) { asked++ } } }
         compose.onNodeWithText("Lock").performClick()
-        compose.waitForIdle()
+        settle()
         assertEquals(1, asked)
         until = "tomorrow"
         compose.onNodeWithText("Locked until tomorrow").assertIsNotEnabled()
@@ -135,62 +118,50 @@ class PanelsTest {
             }
         }
         compose.onNodeWithContentDescription("Limits end at Midnight").performClick()
-        compose.waitForIdle()
+        settle()
         compose.onNodeWithContentDescription("Limits start at 17:00").performClick()
-        compose.waitForIdle()
+        settle()
         assertEquals(listOf("end", "start"), opened)
     }
 
-    // ---- pictures ----------------------------------------------------------------------------
-
-    private fun shoot(name: String, dark: Boolean = true, fontScale: Float = 1f, content: @Composable () -> Unit) {
-        captureRoboImage("build/outputs/roborazzi/panel-$name.png") {
-            val base = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
-                AppBudgetTheme(darkTheme = dark) {
-                    Surface(color = MaterialTheme.colorScheme.surface) { content() }
-                }
+    @Test
+    fun `locking keeps a limit that was changed and not yet saved`() {
+        val app = RuntimeEnvironment.getApplication()
+        // Animations off, or the bird would never let the test be idle.
+        Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        val prefs = Prefs(app)
+        prefs.saveSettings(prefs.loadSettings().copy(dailyBudgetMillis = TimeUnit.MINUTES.toMillis(30)))
+        compose.setContent {
+            AppBudgetTheme(darkTheme = true) {
+                BudgetScreen(prefs, { true }, { true }, {}, {}, {}, {}, {})
             }
         }
-    }
+        val page = compose.onNode(hasScrollToNodeAction())
 
-    @Composable
-    private fun Buttons() {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
-            LockButton(until = null) {}
-            LockButton(until = "2027-01-05 11:20") {}
-            ClockButtons("17:00", "Midnight", {}, {})
-            BlockedAppsButton(CHOSEN.toList(), {}, ICON)
-            BlockedAppsButton(emptyList(), {}, ICON)
-        }
-    }
+        // Step 1: change the daily limit, and leave it unsaved.
+        page.performScrollToNode(hasText("Each day"))
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[0]
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(60f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Save").assertExists()
+        assertEquals(30L, TimeUnit.MILLISECONDS.toMinutes(prefs.loadSettings().dailyBudgetMillis))
 
-    @Test
-    fun `the buttons, dark`() = shoot("buttons-dark") { Buttons() }
+        // Step 2: go back up and lock for a week.
+        page.performScrollToNode(hasText("Lock"))
+        compose.onNodeWithText("Lock").performClick()
+        settle()
+        compose.onNodeWithText("Lock for how long?").assertExists()
+        compose.onNodeWithText("7 days").performClick()
+        settle()
+        compose.onNode(hasText("Lock") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        settle()
 
-    @Test
-    fun `the buttons, light`() = shoot("buttons-light", dark = false) { Buttons() }
-
-    @Test
-    fun `the buttons at the largest font setting`() = shoot("buttons-large-font", fontScale = 2f) { Buttons() }
-
-    @Test
-    fun `asking how long`() = shoot("lock") { LockPanel({ "2027-01-05 11:20" }, {}, {}) }
-
-    @Test
-    fun `asking how long, with one chosen`() =
-        shoot("lock-chosen") { LockPanel({ "2027-01-05 11:20" }, {}, {}, first = LockLength.WEEK) }
-
-    @Test
-    fun `asking how long, at the largest font setting`() =
-        shoot("lock-large-font", fontScale = 2f) { LockPanel({ "2027-01-05 11:20" }, {}, {}, first = LockLength.WEEK) }
-
-    @Test
-    fun `choosing the apps`() =
-        shoot("apps") { BlockedAppsPanel(APPS, CHOSEN, emptySet(), { _, _ -> }, {}, ICON) }
-
-    @Test
-    fun `the save bar, turned down`() = shoot("save") {
-        Column { SaveBar(listOf("The window cannot end earlier while the lock is on"), {}, {}); Text("") }
+        // Step 3: the lock is on, the limit went with it, and there is nothing left to save.
+        val now = System.currentTimeMillis()
+        val saved = prefs.loadSettings()
+        assertEquals(60L, TimeUnit.MILLISECONDS.toMinutes(saved.dailyBudgetMillis))
+        assertEquals(true, saved.isLockedAt(now + TimeUnit.DAYS.toMillis(6)))
+        compose.onNodeWithText("Save").assertDoesNotExist()
+        compose.onNodeWithText("Lock for how long?").assertDoesNotExist()
     }
 }

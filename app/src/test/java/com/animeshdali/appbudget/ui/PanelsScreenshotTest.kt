@@ -1,0 +1,102 @@
+// Draws the page's big buttons, and the questions they open, to PNG files.
+// Input  is fabricated: two blocked apps, ten to choose from, and coloured squares for icons.
+// Output is build/outputs/roborazzi/panel-*.png when the build is run with
+//        -Proborazzi.test.record=true.
+//
+// Usage: gradle :app:test -Proborazzi.test.record=true
+package com.animeshdali.appbudget.ui
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private val APPS = listOf(
+    "Instagram", "Reddit", "Airbnb", "Alta Open", "Amazon Alexa", "Amazon Shopping", "Amex",
+    "Authenticator", "Back Market", "Calendar",
+).map { InstalledApp(packageName = "app." + it.lowercase().replace(" ", ""), label = it) }
+
+private val CHOSEN = setOf("app.instagram", "app.reddit")
+
+// Stands in for an app's icon: a plain square in a colour that depends on its name.
+private val ICON: @Composable (String) -> ImageBitmap? = { name ->
+    Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888).apply {
+        eraseColor(android.graphics.Color.HSVToColor(floatArrayOf((name.hashCode() and 1023) % 360f, 0.6f, 0.9f)))
+    }.asImageBitmap()
+}
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xhdpi")
+class PanelsScreenshotTest {
+
+    private fun shoot(name: String, dark: Boolean = true, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        captureRoboImage("build/outputs/roborazzi/panel-$name.png") {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
+                AppBudgetTheme(darkTheme = dark) {
+                    Surface(color = MaterialTheme.colorScheme.surface) { content() }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Buttons() {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(32.dp)) {
+            LockButton(until = null) {}
+            LockButton(until = "2027-01-05 11:20") {}
+            ClockButtons("17:00", "Midnight", {}, {})
+            BlockedAppsButton(CHOSEN.toList(), {}, ICON)
+            BlockedAppsButton(emptyList(), {}, ICON)
+        }
+    }
+
+    @Test
+    fun `the buttons, dark`() = shoot("buttons-dark") { Buttons() }
+
+    @Test
+    fun `the buttons, light`() = shoot("buttons-light", dark = false) { Buttons() }
+
+    @Test
+    fun `the buttons at the largest font setting`() = shoot("buttons-large-font", fontScale = 2f) { Buttons() }
+
+    @Test
+    fun `asking how long`() = shoot("lock") { LockPanel({ "2027-01-05 11:20" }, {}, {}) }
+
+    @Test
+    fun `asking how long, with one chosen`() =
+        shoot("lock-chosen") { LockPanel({ "2027-01-05 11:20" }, {}, {}, first = LockLength.WEEK) }
+
+    @Test
+    fun `asking how long, at the largest font setting`() =
+        shoot("lock-large-font", fontScale = 2f) { LockPanel({ "2027-01-05 11:20" }, {}, {}, first = LockLength.WEEK) }
+
+    @Test
+    fun `choosing the apps`() =
+        shoot("apps") { BlockedAppsPanel(APPS, CHOSEN, emptySet(), { _, _ -> }, {}, ICON) }
+
+    @Test
+    fun `the save bar, turned down`() = shoot("save") {
+        Column { SaveBar(listOf("The window cannot end earlier while the lock is on"), {}, {}); Text("") }
+    }
+}

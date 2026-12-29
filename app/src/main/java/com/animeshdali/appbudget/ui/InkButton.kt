@@ -197,7 +197,7 @@ internal fun InkButton(
                         drawPath(shape, wash)
                         // Step 3: the shine, a brushstroke and a dot.
                         if (enabled) {
-                            val y = ink + 7.dp.toPx()
+                            val y = ink + 8.dp.toPx()
                             val x = ROUND.toPx()
                             val long = (size.width * 0.22f).coerceAtMost(72.dp.toPx())
                             val shine = Color.White.copy(alpha = 0.42f)
@@ -230,10 +230,10 @@ internal fun InkButton(
 // Function that draws a rounded box the way a hand would, its line wandering by a pixel or
 // so, the same way every time.
 // Variables:
-// size is the box, round the size of its corners, and inset how far inside to keep the line.
+// size is the box, corner the size of its corners, and inset how far inside to keep the line.
 // Returns the outline.
-private fun drawnBox(size: Size, round: Float, inset: Float): Path {
-    val r = round.coerceAtMost(minOf(size.width, size.height) / 2f)
+private fun drawnBox(size: Size, corner: Float, inset: Float): Path {
+    val r = corner.coerceAtMost(minOf(size.width, size.height) / 2f)
     val path = Path()
     var n = 0
     val middles = listOf(
@@ -245,9 +245,12 @@ private fun drawnBox(size: Size, round: Float, inset: Float): Path {
     for ((middle, from) in middles) {
         for (step in 0..10) {
             val a = (from + step * 9.0) * PI / 180.0
-            val wander = inset * 0.55f
-            val x = middle.x + (r - inset) * cos(a).toFloat() + wander * sin(n * 1.9f)
-            val y = middle.y + (r - inset) * sin(a).toFloat() + wander * cos(n * 2.7f)
+            // Two or three slow bends in the whole way round. Any quicker and the corners look
+            // torn rather than drawn.
+            val round = n / 44f * 2f * PI.toFloat()
+            val wander = inset * 0.9f
+            val x = middle.x + (r - inset) * cos(a).toFloat() + wander * sin(2f * round + 0.8f)
+            val y = middle.y + (r - inset) * sin(a).toFloat() + wander * cos(3f * round + 0.3f)
             if (n == 0) path.moveTo(x, y) else path.lineTo(x, y)
             n++
         }
