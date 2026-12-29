@@ -56,7 +56,7 @@ class RoosterMotion {
     // Function that startles the bird, for when it is tapped.
     fun startle() {
         fluster = 1f
-        pole.moving += 0.9f
+        pole.moving += 1.6f
     }
 
     // Function that moves everything on and reports the new pose.
@@ -75,10 +75,10 @@ class RoosterMotion {
         // capped, and cut into steps small enough for the stiffest spring to be steady.
         var left = seconds.coerceIn(0f, 0.10f)
         val push = speed.coerceIn(-6f, 6f)
-        fluster = max(fluster, ((abs(push) - 1.8f) / 2.2f).coerceIn(0f, 1f))
+        fluster = max(fluster, ((abs(push) - 1.3f) / 1.1f).coerceIn(0f, 1f))
         while (left > 0f) {
             val dt = min(left, 1f / 120f)
-            pole.step(dt, 0f, push * 2.6f)
+            pole.step(dt, 0f, push * 5.5f)
             neck.step(dt, neckFor(cover))
             turn.step(dt, yawFor(travel, mood))
             tail.step(dt, max(fluster * 0.9f, 0.30f * smooth(cover)))

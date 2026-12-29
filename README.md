@@ -3,9 +3,9 @@
 An Android app that gives chosen apps a time budget inside a window of the day, and puts a
 blocking panel over them once the budget is spent.
 
-| Time left | None left | Light |
+| Dark | Out of time | Light |
 |---|---|---|
-| ![](docs/screenshots/moment-dark.png) | ![](docs/screenshots/moment-out-of-time.png) | ![](docs/screenshots/moment-light.png) |
+| ![](docs/screenshots/screen-dark.png) | ![](docs/screenshots/moment-out-of-time.png) | ![](docs/screenshots/screen-light.png) |
 
 ## What it does
 
