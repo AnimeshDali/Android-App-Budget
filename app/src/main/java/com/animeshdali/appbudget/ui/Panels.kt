@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.dp
 import com.animeshdali.appbudget.R
 import com.animeshdali.appbudget.ui.apps.AppWheel
 import com.animeshdali.appbudget.ui.apps.rememberAppIcon
+import com.animeshdali.appbudget.usage.SavedReport
+import java.text.DateFormat
+import java.util.Date
 import java.util.concurrent.TimeUnit
 
 // The most app icons shown on the button. More than this and they stop being readable.
@@ -64,7 +67,7 @@ internal enum class LockLength(val label: Int, val span: Long) {
 // with the date on it.
 // Variables:
 // until is when the lock ends, written out, or null when there is none.
-// onClick asks how long to lock for.
+// onClick opens the question, which while locked can only tighten the limits.
 @Composable
 internal fun LockButton(until: String?, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -73,7 +76,7 @@ internal fun LockButton(until: String?, onClick: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             paint = InkPaint.Orange,
             press = InkPress.FIRM,
-            enabled = until == null,
+            held = until != null,
         ) {
             Row(
                 modifier = Modifier.heightIn(min = 44.dp),
@@ -100,70 +103,206 @@ internal fun LockButton(until: String?, onClick: () -> Unit) {
     }
 }
 
-// Function that asks how long to lock for.
+// Function that asks how much time to allow and how long to be held to it.
 // Variables:
+// daily and weekly are the limits as they stand, in milliseconds, below zero for no limit.
+// lockedUntil is when a lock that is already on ends, written out, or null when there is none.
+//   While there is one the limits can only be brought down, and no other lock is offered.
 // endOf says when a lock of a given length would end, written out.
-// onLock starts a lock of the chosen length.
-// onDismiss closes the question without locking.
+// onLock starts a lock of the chosen length with the chosen limits.
+// onSave saves the chosen limits and does not lock.
+// onDismiss closes the question and changes nothing.
 // first is the length already chosen when it opens, which is none except in a picture of it.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LockPanel(
+    daily: Long,
+    weekly: Long,
+    lockedUntil: String?,
     endOf: (Long) -> String,
-    onLock: (Long) -> Unit,
+    onLock: (span: Long, daily: Long, weekly: Long) -> Unit,
+    onSave: (daily: Long, weekly: Long) -> Unit,
     onDismiss: () -> Unit,
     first: LockLength? = null,
 ) {
     var chosen by remember { mutableStateOf(first) }
-    Panel(title = stringResource(R.string.lock_how_long)) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            maxItemsInEachRow = 2,
-        ) {
-            for (length in LockLength.entries) {
-                InkButton(
-                    onClick = { chosen = length },
-                    modifier = Modifier.weight(1f).semantics { selected = chosen == length },
-                    paint = if (chosen == length) InkPaint.Orange else InkPaint.Teal,
-                    settle = false,
-                ) {
-                    Text(
-                        stringResource(length.label),
-                        style = MaterialTheme.typography.titleMedium,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        // What is about to happen, with the date it ends, before the button that does it.
-        Text(
-            chosen?.let { stringResource(R.string.lock_until, endOf(it.span)) } ?: stringResource(R.string.lock_choose),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
+    var eachDay by remember { mutableStateOf(daily) }
+    var eachWeek by remember { mutableStateOf(weekly) }
+    val locked = lockedUntil != null
+
+    Panel(title = stringResource(if (locked) R.string.limits_tighten else R.string.limits_set)) {
+        // ---- How much ----------------------------------------------------------------------
+        MinutesSlider(
+            label = stringResource(R.string.daily_limit),
+            valueMillis = eachDay,
+            maxMinutes = DAILY_MAX_MINUTES,
+            onChange = { eachDay = if (locked) tighter(daily, it) else it },
         )
         Spacer(Modifier.height(8.dp))
+        MinutesSlider(
+            label = stringResource(R.string.weekly_limit),
+            valueMillis = eachWeek,
+            maxMinutes = WEEKLY_MAX_MINUTES,
+            onChange = { eachWeek = if (locked) tighter(weekly, it) else it },
+        )
         Text(
-            stringResource(R.string.lock_warning),
+            stringResource(if (locked) R.string.limits_only_down else R.string.budget_no_limit_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(20.dp))
-        InkButton(
-            onClick = { chosen?.let { onLock(it.span) } },
-            modifier = Modifier.fillMaxWidth(),
-            paint = InkPaint.Orange,
-            press = InkPress.FIRM,
-            enabled = chosen != null,
-        ) { Text(stringResource(R.string.lock_action), style = MaterialTheme.typography.headlineMedium) }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(24.dp))
+
+        if (locked) {
+            Text(
+                stringResource(R.string.lock_until, lockedUntil!!),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            InkButton(onClick = { onSave(eachDay, eachWeek) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium)
+            }
+        } else {
+            // ---- How long ------------------------------------------------------------------
+            Text(
+                stringResource(R.string.lock_how_long),
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                maxItemsInEachRow = 2,
+            ) {
+                for (length in LockLength.entries) {
+                    InkButton(
+                        onClick = { chosen = length },
+                        modifier = Modifier.weight(1f).semantics { selected = chosen == length },
+                        paint = if (chosen == length) InkPaint.Orange else InkPaint.Teal,
+                        settle = false,
+                    ) {
+                        Text(
+                            stringResource(length.label),
+                            style = MaterialTheme.typography.titleMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            // What is about to happen, with the date it ends, before the button that does it.
+            Text(
+                chosen?.let { stringResource(R.string.lock_until, endOf(it.span)) }
+                    ?: stringResource(R.string.lock_choose),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.lock_warning),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            InkButton(
+                onClick = { chosen?.let { onLock(it.span, eachDay, eachWeek) } },
+                modifier = Modifier.fillMaxWidth(),
+                paint = InkPaint.Orange,
+                press = InkPress.FIRM,
+                enabled = chosen != null,
+            ) { Text(stringResource(R.string.lock_action), style = MaterialTheme.typography.headlineMedium) }
+            Spacer(Modifier.height(8.dp))
+            // Limits are worth setting on their own, so there is a way to without a lock.
+            TextButton(onClick = { onSave(eachDay, eachWeek) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.save_without_lock))
+            }
+        }
         TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.action_cancel))
         }
     }
 }
+
+// Function that holds a limit to no looser than one that is locked.
+// Variables:
+// locked is the limit that is locked, and wanted the one asked for. Below zero is no limit,
+//   which is the loosest there is.
+// Returns the limit to use.
+internal fun tighter(locked: Long, wanted: Long): Long = when {
+    locked < 0L -> wanted
+    wanted < 0L -> locked
+    else -> minOf(locked, wanted)
+}
+
+// Function that draws the time saved, on a button that shows how it was worked out.
+// Variables:
+// report is what there is to say, or null while it is being worked out.
+// onClick opens the working.
+@Composable
+internal fun SavedButton(report: SavedReport?, onClick: () -> Unit) {
+    InkButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), enabled = report != null) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.saved_title), style = MaterialTheme.typography.titleMedium)
+            val saved = report?.savedMillis
+            when {
+                report == null -> Text(stringResource(R.string.saved_measuring), style = MaterialTheme.typography.bodyLarge)
+                saved == null -> Text(stringResource(R.string.saved_unknown), style = MaterialTheme.typography.bodyLarge)
+                // Less than a minute over is not worth telling anyone off for.
+                saved <= -60_000L -> Text(
+                    stringResource(R.string.saved_over, duration(-saved)),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                )
+                else -> {
+                    Text(duration(saved), style = MaterialTheme.typography.displaySmall)
+                    Text(
+                        stringResource(R.string.saved_since, day(report.sinceMillis)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Function that shows how the time saved was worked out.
+// Variables:
+// report is what there is to say.
+// onDone closes it.
+@Composable
+internal fun SavedPanel(report: SavedReport, onDone: () -> Unit) {
+    Panel(title = stringResource(R.string.saved_title)) {
+        val saved = report.savedMillis
+        if (saved != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Figure(stringResource(R.string.saved_usual), duration(report.usualMillis))
+                report.averageMillis?.let { Figure(stringResource(R.string.saved_average), duration(it)) }
+                Figure(stringResource(R.string.saved_days), report.days.toString())
+                Figure(
+                    stringResource(R.string.saved_total),
+                    (if (saved <= -60_000L) "\u2212" else "") + duration(kotlin.math.abs(saved)),
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+        Text(
+            stringResource(if (saved == null) R.string.saved_how_unknown else R.string.saved_how),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        InkButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.action_done), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+// Function that writes a day the way the phone writes dates.
+private fun day(millis: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))
 
 // Function that draws the hours the limits cover: two times, side by side in the middle.
 // Variables:

@@ -11,6 +11,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +84,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -99,17 +100,21 @@ import com.animeshdali.appbudget.ui.sound.rememberSpeaker
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.BudgetStatus
 import com.animeshdali.appbudget.usage.BudgetStatusReader
+import com.animeshdali.appbudget.usage.SavedReport
+import com.animeshdali.appbudget.usage.SavedTimeReader
 import com.animeshdali.appbudget.usage.SettingsGuard
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // How often the screen refreshes its figures while it is open.
 private const val REFRESH_MILLIS = 3_000L
 
 // The furthest a slider goes, in minutes. Beyond these a limit is not really a limit.
-private const val DAILY_MAX_MINUTES = 240f
-private const val WEEKLY_MAX_MINUTES = 1_200f
+internal const val DAILY_MAX_MINUTES = 240f
+internal const val WEEKLY_MAX_MINUTES = 1_200f
 
 // Minutes in a day. The window's end is stored as this when it runs to midnight, because
 // a clock cannot say 24:00 and 00:00 would mean the start of the day instead of its end.
@@ -177,6 +182,8 @@ fun BudgetScreen(
     var pickingEnd by remember { mutableStateOf(false) }
     var askingLock by remember { mutableStateOf(false) }
     var choosingApps by remember { mutableStateOf(false) }
+    var showingSaved by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf<SavedReport?>(null) }
 
     var sounds by remember { mutableStateOf(prefs.soundsOn()) }
     val speaker = rememberSpeaker(on = sounds)
@@ -190,8 +197,13 @@ fun BudgetScreen(
     // who pressed Lock was looking at.
     // Variables:
     // span is how long the lock runs, in milliseconds. Below zero means the rest of today.
-    val applyLock: (Long) -> Unit = { span ->
-        val proposed = draft.copy(lockedUntilMillis = lockEnd(now, span))
+    // daily and weekly are the limits to lock with, in milliseconds.
+    val applyLock: (Long, Long, Long) -> Unit = { span, daily, weekly ->
+        val proposed = draft.copy(
+            dailyBudgetMillis = daily,
+            weeklyBudgetMillis = weekly,
+            lockedUntilMillis = lockEnd(now, span),
+        )
         val verdict = SettingsGuard.check(committed, proposed, now)
         if (verdict.allowed) {
             prefs.saveSettings(proposed)
@@ -208,6 +220,21 @@ fun BudgetScreen(
                 prefs.setServiceWanted(true)
                 onStartService()
             }
+        } else {
+            refusals = verdict.refusals
+        }
+    }
+
+    // Function that saves the two limits on their own. Hours or apps that have been changed and
+    // not yet saved are left as they are, still waiting to be.
+    val saveLimits: (Long, Long) -> Unit = { daily, weekly ->
+        val proposed = committed.copy(dailyBudgetMillis = daily, weeklyBudgetMillis = weekly)
+        val verdict = SettingsGuard.check(committed, proposed, now)
+        if (verdict.allowed) {
+            prefs.saveSettings(proposed)
+            committed = proposed
+            draft = draft.copy(dailyBudgetMillis = daily, weeklyBudgetMillis = weekly)
+            refusals = emptyList()
         } else {
             refusals = verdict.refusals
         }
@@ -265,6 +292,13 @@ fun BudgetScreen(
                 BudgetStatusReader.read(context, prefs, nowMillis = now, writeLedger = false)
             } else {
                 null
+            }
+            // Away from the main thread, because the first time it reads a week of the log.
+            val standing = status
+            saved = if (standing == null) {
+                null
+            } else {
+                withContext(Dispatchers.IO) { SavedTimeReader.read(context, prefs, standing, serviceOn, now) }
             }
             delay(REFRESH_MILLIS)
         }
@@ -439,33 +473,8 @@ fun BudgetScreen(
                             )
                         }
 
-                        // ---- How long -------------------------------------------------------------
-                        item {
-                            Column(verticalArrangement = Arrangement.spacedBy(S3)) {
-                                MinutesSlider(
-                                    label = stringResource(R.string.daily_limit),
-                                    valueMillis = draft.dailyBudgetMillis,
-                                    maxMinutes = DAILY_MAX_MINUTES,
-                                    onChange = { draft = draft.copy(dailyBudgetMillis = it) },
-                                )
-                                MinutesSlider(
-                                    label = stringResource(R.string.weekly_limit),
-                                    valueMillis = draft.weeklyBudgetMillis,
-                                    maxMinutes = WEEKLY_MAX_MINUTES,
-                                    onChange = { draft = draft.copy(weeklyBudgetMillis = it) },
-                                )
-                                // Said once for the pair. Under each slider it was the same
-                                // sentence twice on one screen, which is the duplicate caption
-                                // this control was rebuilt to be rid of.
-                                Text(
-                                    stringResource(R.string.budget_no_limit_hint),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.End,
-                                )
-                            }
-                        }
+                        // ---- Time saved -----------------------------------------------------------
+                        item { SavedButton(report = saved, onClick = { showingSaved = true }) }
                     }
 
                     // ---- Saving, shown only when there is something to save -------------------------
@@ -495,13 +504,27 @@ fun BudgetScreen(
                     if (askingLock) {
                         Dialog(onDismissRequest = { askingLock = false }, properties = WIDE) {
                             LockPanel(
+                                daily = committed.dailyBudgetMillis,
+                                weekly = committed.weeklyBudgetMillis,
+                                lockedUntil = if (locked) stamp(committed.lockedUntilMillis) else null,
                                 endOf = { span -> stamp(lockEnd(now, span)) },
-                                onLock = { span ->
+                                onLock = { span, daily, weekly ->
                                     askingLock = false
-                                    applyLock(span)
+                                    applyLock(span, daily, weekly)
+                                },
+                                onSave = { daily, weekly ->
+                                    askingLock = false
+                                    saveLimits(daily, weekly)
                                 },
                                 onDismiss = { askingLock = false },
                             )
+                        }
+                    }
+                    saved?.let { report ->
+                        if (showingSaved) {
+                            Dialog(onDismissRequest = { showingSaved = false }, properties = WIDE) {
+                                SavedPanel(report = report, onDone = { showingSaved = false })
+                            }
                         }
                     }
                     if (choosingApps) {
@@ -596,15 +619,12 @@ internal fun Moment(status: BudgetStatus?, usageAccess: Boolean) {
                     val figure = heroFigure(dailyLeft)
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // The signature: a quarter-circle arc showing what is left of the
-                        // day's allowance. It appears here and nowhere else in the app.
+                        // The signature: a quarter-circle arc that fills as the day's allowance
+                        // is used. It appears here and nowhere else in the app.
                         BudgetArc(
-                            fractionLeft = when {
-                                dailyLeft == null || dailyTotal <= 0L -> 1f
-                                else -> (dailyLeft.toFloat() / dailyTotal.toFloat()).coerceIn(0f, 1f)
-                            },
-                            track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f),
-                            left = MaterialTheme.colorScheme.primary,
+                            fractionUsed = usedShare(dailyLeft, dailyTotal),
+                            track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+                            used = MaterialTheme.colorScheme.primary,
                         )
                         Spacer(Modifier.size(S4))
                         Column {
@@ -681,18 +701,31 @@ internal fun Moment(status: BudgetStatus?, usageAccess: Boolean) {
     }
 }
 
-// Function that draws the budget arc, a quarter circle whose filled part is the time left.
-//
-// The filled arc is the accent and clears 4.5:1 against the surface. The track behind it is
-// a hairline groove showing where a full allowance would reach, and is deliberately faint:
-// it is decoration, not a graphical object the user has to make out, because the figure
-// beside it states the same value in words. That is why the 3:1 floor is not applied to it.
+// Function that works out how much of a day's allowance has gone.
 // Variables:
-// fractionLeft is how much of the allowance remains, from 0 to 1.
-// track is the colour of the groove behind the arc.
-// left is the colour of the remaining part.
+// left is what remains, in milliseconds, or null when there is no limit.
+// total is the whole allowance.
+// Returns the share used, from 0 to 1. With no limit there is nothing to use up, so 0. An
+//   allowance of nothing is used up from the start, so 1.
+internal fun usedShare(left: Long?, total: Long): Float = when {
+    left == null || total < 0L -> 0f
+    total == 0L -> 1f
+    else -> (1f - left.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+}
+
+// Function that draws the budget arc, a quarter circle that is empty while the whole allowance
+// is left and full when it has gone.
+//
+// The filled part is the accent and clears 4.5:1 against the surface. The track behind it is a
+// groove showing how far there is to go, and is deliberately faint: the figure beside it says
+// the same thing in words, so nobody has to make it out.
+// Variables:
+// fractionUsed is how much of the allowance has gone, from 0 to 1.
+// track is the colour of the groove behind the arc, and used the colour of the filled part.
 @Composable
-private fun BudgetArc(fractionLeft: Float, track: Color, left: Color) {
+private fun BudgetArc(fractionUsed: Float, track: Color, used: Color) {
+    // It moves to where it is going rather than jumping there.
+    val filled by animateFloatAsState(fractionUsed, tween(600), label = "arc")
     Canvas(
         modifier = Modifier
             .size(ARC)
@@ -715,11 +748,11 @@ private fun BudgetArc(fractionLeft: Float, track: Color, left: Color) {
             size = oval,
             style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
-        if (fractionLeft > 0f) {
+        if (filled > 0f) {
             drawArc(
-                color = left,
+                color = used,
                 startAngle = 180f,
-                sweepAngle = 90f * fractionLeft,
+                sweepAngle = 90f * filled,
                 useCenter = false,
                 topLeft = topLeft,
                 size = oval,
@@ -749,7 +782,7 @@ private fun heroFigure(millis: Long?): Pair<String, Int> {
 // label is the name of the figure.
 // value is the figure itself.
 @Composable
-private fun Figure(label: String, value: String) {
+internal fun Figure(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             label,
@@ -888,6 +921,7 @@ private fun PermissionRow(icon: ImageVector, label: String, note: String, onFix:
 }
 
 // Function that draws a budget as a slider, because a budget is a number in a range.
+// Used in the question the lock asks.
 // The far end of the slider, one step past the largest budget, means no limit. Giving it a
 // position rather than a separate button means one control holds every value the setting
 // can take, and nothing has to be read twice.
@@ -1131,7 +1165,7 @@ private fun lockEnd(nowMillis: Long, span: Long): Long =
     if (span < 0) endOfToday(nowMillis) else nowMillis + span
 
 // Function that turns milliseconds into a short readable duration.
-private fun duration(millis: Long): String {
+internal fun duration(millis: Long): String {
     val totalMinutes = TimeUnit.MILLISECONDS.toMinutes(maxOf(0L, millis))
     return if (totalMinutes < 60) {
         "$totalMinutes min"

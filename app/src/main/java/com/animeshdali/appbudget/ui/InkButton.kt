@@ -93,6 +93,7 @@ private const val HELD = 0.75f
 // onClick is what it does.
 // paint is its colours, and press how firmly it goes down.
 // enabled says whether it can be pressed. One that cannot is drawn already down.
+// held draws it dulled and already down, like one that cannot be pressed, though it can.
 // settle says to let it spring back before doing its job, for a button that opens something.
 // content is what is on it.
 @Composable
@@ -102,6 +103,7 @@ internal fun InkButton(
     paint: InkPaint = InkPaint.Teal,
     press: InkPress = InkPress.SOFT,
     enabled: Boolean = true,
+    held: Boolean = false,
     settle: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -147,9 +149,10 @@ internal fun InkButton(
     val ring = MaterialTheme.colorScheme.onSurface
     // One that cannot be pressed is dulled, and stays down.
     val page = MaterialTheme.colorScheme.surface
-    val face = if (enabled) paint.face else lerp(paint.face, page, 0.70f)
-    val lip = if (enabled) paint.lip else lerp(paint.lip, page, 0.70f)
-    val written = if (enabled) paint.text else MaterialTheme.colorScheme.onSurface
+    val up = enabled && !held
+    val face = if (up) paint.face else lerp(paint.face, page, 0.70f)
+    val lip = if (up) paint.lip else lerp(paint.lip, page, 0.70f)
+    val written = if (up) paint.text else MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier
@@ -181,7 +184,7 @@ internal fun InkButton(
                 )
                 val outline = Stroke(width = ink, join = StrokeJoin.Round)
                 onDrawBehind {
-                    val down = (if (enabled) sunk.value else HELD) * drop
+                    val down = (if (up) sunk.value else HELD + sunk.value * (1f - HELD)) * drop
                     // Step 1: the block. The face covers all of it but its foot.
                     translate(top = drop) {
                         drawPath(shape, lip)
@@ -191,7 +194,7 @@ internal fun InkButton(
                         // Step 2: its face, in one wash, light at the top.
                         drawPath(shape, wash)
                         // Step 3: the shine, a brushstroke and a dot.
-                        if (enabled) {
+                        if (up) {
                             val y = ink + 8.dp.toPx()
                             val x = ROUND.toPx()
                             val long = (size.width * 0.22f).coerceAtMost(72.dp.toPx())
@@ -212,7 +215,8 @@ internal fun InkButton(
                 modifier = Modifier
                     // What is written goes down with the face it is written on.
                     .offset {
-                        IntOffset(0, ((if (enabled) sunk.value else HELD) * depth.toPx()).toInt())
+                        val down = if (up) sunk.value else HELD + sunk.value * (1f - HELD)
+                        IntOffset(0, (down * depth.toPx()).toInt())
                     }
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center,

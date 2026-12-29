@@ -113,7 +113,7 @@ class RoosterScreenshotTest {
             AppBudgetTheme(darkTheme = true) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     AndroidView(
-                        factory = { RoosterView(it, RoosterMood.STARING) },
+                        factory = { RoosterView(it, RoosterMood.STARING, sounds = false) },
                         modifier = Modifier.fillMaxWidth().height(260.dp),
                     )
                 }

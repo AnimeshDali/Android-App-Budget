@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.DailyLedger
+import com.animeshdali.appbudget.usage.SavedSoFar
 import java.util.TimeZone
 
 class Prefs(context: Context) {
@@ -101,6 +102,38 @@ class Prefs(context: Context) {
         sp.edit().putBoolean(KEY_SERVICE_WANTED, wanted).apply()
     }
 
+    // The first day the app was used, as a date key, or null before that is known.
+    fun startedOn(): String? = sp.getString(KEY_STARTED, null)
+
+    fun setStartedOn(dateKey: String) {
+        sp.edit().putString(KEY_STARTED, dateKey).apply()
+    }
+
+    // How the phone was used before that, as SavedTime writes it, or null when not learned.
+    fun usualUse(): String? = sp.getString(KEY_USUAL, null)
+
+    fun setUsualUse(line: String) {
+        sp.edit().putString(KEY_USUAL, line).apply()
+    }
+
+    // The time saved over the days that have finished.
+    fun savedSoFar(): SavedSoFar = SavedSoFar(
+        through = sp.getString(KEY_SAVED_THROUGH, null),
+        savedMillis = sp.getLong(KEY_SAVED_MILLIS, 0L),
+        usedMillis = sp.getLong(KEY_SAVED_USED, 0L),
+        days = sp.getInt(KEY_SAVED_DAYS, 0),
+    )
+
+    // Written in one go, so that a day can never be marked as counted without being counted.
+    fun setSavedSoFar(total: SavedSoFar) {
+        sp.edit()
+            .putString(KEY_SAVED_THROUGH, total.through)
+            .putLong(KEY_SAVED_MILLIS, total.savedMillis)
+            .putLong(KEY_SAVED_USED, total.usedMillis)
+            .putInt(KEY_SAVED_DAYS, total.days)
+            .apply()
+    }
+
     // Whether the bird and the buttons make a noise. It has nothing to do with the limits,
     // so the lock does not cover it.
     fun soundsOn(): Boolean = sp.getBoolean(KEY_SOUNDS, true)
@@ -120,6 +153,12 @@ class Prefs(context: Context) {
         private const val KEY_LOCKED_UNTIL = "locked_until_millis"
         private const val KEY_SERVICE_WANTED = "service_wanted"
         private const val KEY_SOUNDS = "sounds"
+        private const val KEY_STARTED = "started_on"
+        private const val KEY_USUAL = "usual_use"
+        private const val KEY_SAVED_THROUGH = "saved_through"
+        private const val KEY_SAVED_MILLIS = "saved_millis"
+        private const val KEY_SAVED_USED = "saved_used_millis"
+        private const val KEY_SAVED_DAYS = "saved_days"
         private const val KEY_LEDGER_PREFIX = "day_total_"
 
         // The two apps the user named, pre-filled so the app is useful before any setup.

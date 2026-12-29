@@ -68,10 +68,27 @@
     <string name="lock_warning">Your limits can then only get stricter, and the lock cannot be shortened. Only uninstalling the app or clearing its data ends it early.</string>
     <string name="lock_today">Today</string>
     <string name="lock_until">Locked until %1$s</string>
-    <string name="lock_explain">Until then the limits can be made stricter but never looser</string>
+    <string name="lock_explain">Until then the limits can only get stricter. Tap to tighten them.</string>
+    <string name="limits_set">Set your limits</string>
+    <string name="limits_tighten">Tighten your limits</string>
+    <string name="limits_only_down">They can only go down until the lock ends</string>
+    <string name="save_without_lock">Save without locking</string>
     <string name="lock_24h">24 hours</string>
     <string name="lock_7d">7 days</string>
     <string name="lock_30d">30 days</string>
+
+    <!-- Time saved -->
+    <string name="saved_title">Time saved</string>
+    <string name="saved_since">since %1$s</string>
+    <string name="saved_over">Nothing yet. You are %1$s over your usual.</string>
+    <string name="saved_unknown">No history to compare with</string>
+    <string name="saved_measuring">Working it out</string>
+    <string name="saved_usual">A usual day, before</string>
+    <string name="saved_average">An average day, now</string>
+    <string name="saved_days">Days counted</string>
+    <string name="saved_total">Saved in all</string>
+    <string name="saved_how">This is an estimate. It compares your blocked apps, during your hours, with how much you used them before you started. Days over your usual are taken off, and days with the limits off are left out.</string>
+    <string name="saved_how_unknown">Android had no record of how you used your phone before you started, so there is nothing to compare with.</string>
 
     <!-- The menu -->
     <string name="menu_open">Open the menu</string>

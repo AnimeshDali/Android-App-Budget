@@ -132,6 +132,7 @@ object UsageCalculator {
     // windowStartMillis is when the budget window opened, for example today at 5pm.
     // nowMillis is the current time.
     // screenIsOn says whether the screen is on right now.
+    // windowEndMillis is when the window closes. Use after that is not counted.
     // Returns the total used and the app on screen now.
     fun snapshot(
         events: List<ScreenEvent>,
@@ -139,15 +140,17 @@ object UsageCalculator {
         windowStartMillis: Long,
         nowMillis: Long,
         screenIsOn: Boolean,
+        windowEndMillis: Long = nowMillis,
     ): UsageSnapshot {
         val intervals = intervalsFrom(events, nowMillis, screenIsOn)
 
         // Step 1: Trim every stretch to the window and add up the watched ones.
+        val until = minOf(nowMillis, windowEndMillis)
         var total = 0L
         for (interval in intervals) {
             if (interval.packageName !in watchedPackages) continue
             val start = maxOf(interval.startMillis, windowStartMillis)
-            val end = minOf(interval.endMillis, nowMillis)
+            val end = minOf(interval.endMillis, until)
             if (end > start) {
                 total += end - start
             }
@@ -158,7 +161,7 @@ object UsageCalculator {
         val current = currentPackage(events, screenIsOn)
 
         // GUARD: time cannot be negative, and cannot exceed the window itself.
-        val windowLength = maxOf(0L, nowMillis - windowStartMillis)
+        val windowLength = maxOf(0L, until - windowStartMillis)
         val clamped = total.coerceIn(0L, windowLength)
 
         return UsageSnapshot(usedMillis = clamped, currentPackage = current)

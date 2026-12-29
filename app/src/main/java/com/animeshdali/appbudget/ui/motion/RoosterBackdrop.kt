@@ -1,4 +1,4 @@
-// Draws the rooster behind the page and keeps it moving, and draws it alone on a plain view.
+// Draws the rooster behind the page and keeps it moving.
 // Input  is where the page is, the bird's mood, and what it feels through its RoosterScene.
 // Output is a canvas behind whatever is put on top of it.
 //
@@ -12,8 +12,6 @@
 //   val scene = rememberRoosterScene(rememberSpeaker(on = true))
 //   RoosterBackdrop(scene, stage = { width, height -> RoosterStage(...) }, mood = mood,
 //       modifier = Modifier.matchParentSize())
-// Usage: from a plain window
-//   RoosterView(context, RoosterMood.STARING)
 package com.animeshdali.appbudget.ui.motion
 
 import android.content.Context
@@ -23,7 +21,6 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.os.Build
 import android.provider.Settings
-import android.view.View
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -152,8 +149,10 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
     var width = 0f
     var height = 0f
     var clock = 0.0
-    var scrolled = 0f
-    var speed = 0f
+        private set
+    private var scrolled = 0f
+    private var speed = 0f
+    private var last = 0L
 
     // Whether it stands still, on a phone with animations switched off.
     var still = false
@@ -180,6 +179,37 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
             pull = pull?.div(unit),
             lean = lean,
         )
+    }
+
+    // Function that starts the frames afresh, so that the time since they last ran is not
+    // taken for one long frame.
+    fun begin() {
+        last = 0L
+    }
+
+    // Function that moves the bird on by one frame.
+    // Variables:
+    // now is the time of the frame, in nanoseconds.
+    // at is where everything is, and mood what the bird makes of the budget.
+    // Returns the new pose, or null when there is no need to draw it again yet.
+    fun advance(now: Long, at: RoosterStage, mood: RoosterMood): RoosterPose? {
+        // GUARD: nothing has been measured before the first drawing.
+        if (last == 0L || height <= 0f) {
+            last = now
+            return null
+        }
+        val felt = senses()
+        val calm = at.scrolled == scrolled && !motion.busy && !felt.watching
+        if (calm && now - last < CALM_NANOS) return null
+
+        val seconds = (now - last) / 1e9f
+        last = now
+        clock += seconds
+        // Smoothed, because one uneven frame would otherwise look like a flick.
+        val pace = if (seconds > 0f) (at.scrolled - scrolled) / height / seconds else 0f
+        speed += (pace - speed) * 0.35f
+        scrolled = at.scrolled
+        return motion.step(seconds, clock, at.cover, at.travel, speed, mood, felt)
     }
 
     fun draw(canvas: Canvas, pose: RoosterPose, at: RoosterStage) {
@@ -267,30 +297,10 @@ internal fun RoosterBackdrop(
 
     if (!still) {
         LaunchedEffect(scene, mood) {
-            var last = 0L
+            scene.begin()
             while (true) {
                 withFrameNanos { now ->
-                    // GUARD: nothing has been measured before the first drawing.
-                    if (last == 0L || scene.height <= 0f) {
-                        last = now
-                        return@withFrameNanos
-                    }
-                    val at = where(scene.width, scene.height)
-                    val moved = at.scrolled != scene.scrolled
-                    val senses = scene.senses()
-                    val calm = !moved && !scene.motion.busy && !senses.watching
-                    if (calm && now - last < CALM_NANOS) return@withFrameNanos
-
-                    val seconds = (now - last) / 1e9f
-                    last = now
-                    scene.clock += seconds
-                    // Smoothed, because one uneven frame would otherwise look like a flick.
-                    val speed = if (seconds > 0f) (at.scrolled - scene.scrolled) / scene.height / seconds else 0f
-                    scene.speed += (speed - scene.speed) * 0.35f
-                    scene.scrolled = at.scrolled
-                    pose.value = scene.motion.step(
-                        seconds, scene.clock, at.cover, at.travel, scene.speed, mood, senses,
-                    )
+                    scene.advance(now, where(scene.width, scene.height), mood)?.let { pose.value = it }
                 }
             }
         }
@@ -306,34 +316,18 @@ internal fun RoosterBackdrop(
     }
 }
 
-// The bird on its own, standing still, for a window that is not drawn by Compose.
-internal class RoosterView(context: Context, private val mood: RoosterMood) : View(context) {
-
-    private val painter = RoosterPainter()
-
-    init {
-        // It is a picture beside words that already say everything it does.
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (width == 0 || height == 0) return
-        val w = width.toFloat()
-        val h = height.toFloat()
-        painter.rooster.build(RoosterMotion.still(0f, 0f, mood), RoosterStage(w, h, h, h, 0f).frame())
-        painter.draw(canvas, w, h, h, 0f)
-    }
-}
-
 // Function that reports whether the phone has been told not to animate.
 // Returns true when animations are switched off in the phone's accessibility settings, and
 // true in a preview, where an endless animation would never settle.
 @Composable
 internal fun motionIsOff(): Boolean {
     if (LocalInspectionMode.current) return true
-    val resolver = LocalContext.current.contentResolver
-    return remember(resolver) {
-        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
+    val context = LocalContext.current
+    return remember(context) { animationsAreOff(context) }
 }
+
+private fun animationsAreOff(context: Context): Boolean =
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+// Function that says whether the bird has to stand still on this phone.
+internal fun standsStill(context: Context): Boolean = animationsAreOff(context) || !CHIP_DRAWS_TRIANGLES

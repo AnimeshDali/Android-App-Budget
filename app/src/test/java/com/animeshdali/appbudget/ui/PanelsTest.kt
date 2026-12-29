@@ -16,14 +16,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
@@ -34,13 +35,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -75,46 +76,97 @@ class PanelsTest {
 
     private val lockInPanel get() = compose.onNode(hasText("Lock") and hasClickAction())
 
-    @Test
-    fun `nothing locks until a length has been chosen, and then only that one`() {
-        var locked: Long? = null
-        compose.setContent {
-            AppBudgetTheme(darkTheme = true) { LockPanel(endOf = { "end $it" }, onLock = { locked = it }, onDismiss = {}) }
+    // Function that shows the lock's question on its own, noting what it does.
+    private val done = ArrayList<String>()
+    private fun ask(daily: Long = 30L, weekly: Long = -1L, lockedUntil: String? = null) = compose.setContent {
+        fun minutes(millis: Long) = if (millis < 0) "none" else TimeUnit.MILLISECONDS.toMinutes(millis).toString()
+        AppBudgetTheme(darkTheme = true) {
+            LockPanel(
+                daily = TimeUnit.MINUTES.toMillis(daily),
+                weekly = if (weekly < 0) weekly else TimeUnit.MINUTES.toMillis(weekly),
+                lockedUntil = lockedUntil,
+                endOf = { "end $it" },
+                onLock = { span, day, week -> done += "lock $span ${minutes(day)} ${minutes(week)}" },
+                onSave = { day, week -> done += "save ${minutes(day)} ${minutes(week)}" },
+                onDismiss = { done += "cancel" },
+            )
         }
-        lockInPanel.assertIsNotEnabled()
-        compose.onNodeWithText("7 days").performClick()
+    }
+
+    // Function that drags one of the two sliders, 0 for each day and 1 for each week.
+    private fun slide(which: Int, to: Float) {
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[which]
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(to) }
+        compose.waitForIdle()
+    }
+
+    private fun press(text: String) {
+        compose.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
         settle()
-        assertNull("choosing is not locking", locked)
+    }
+
+    @Test
+    fun `nothing locks until a length has been chosen, and then with the limits as set`() {
+        ask()
+        lockInPanel.assertIsNotEnabled()
+        press("7 days")
+        assertEquals("choosing is not locking", emptyList<String>(), done)
         val week = TimeUnit.DAYS.toMillis(7)
         compose.onNodeWithText("Locked until end $week").assertExists()
-        lockInPanel.assertIsEnabled().performClick()
-        settle()
-        assertEquals(week, locked)
+        slide(0, 60f)
+        slide(1, 300f)
+        press("Lock")
+        assertEquals(listOf("lock $week 60 300"), done)
     }
 
     @Test
-    fun `cancelling does not lock`() {
-        var locked = false
-        var gone = false
-        compose.setContent {
-            AppBudgetTheme(darkTheme = true) { LockPanel(endOf = { "" }, onLock = { locked = true }, onDismiss = { gone = true }) }
-        }
-        compose.onNodeWithText("30 days").performClick()
-        compose.onNodeWithText("Cancel").performClick()
-        settle()
-        assertEquals(true to false, gone to locked)
+    fun `the limits can be saved without locking, or left alone`() {
+        ask()
+        slide(0, 45f)
+        press("Save without locking")
+        press("Cancel")
+        assertEquals(listOf("save 45 none", "cancel"), done)
     }
 
     @Test
-    fun `the lock button works when unlocked and not when locked`() {
+    fun `while locked the limits go down but not up, and no other lock is offered`() {
+        ask(daily = 30L, weekly = 120L, lockedUntil = "tomorrow")
+        compose.onNodeWithText("7 days").assertDoesNotExist()
+        slide(0, 200f)
+        slide(1, 60f)
+        press("Save")
+        assertEquals(listOf("save 30 60"), done)
+    }
+
+    @Test
+    fun `a locked limit is only ever tightened`() {
+        val half = TimeUnit.MINUTES.toMillis(30)
+        assertEquals(half, tighter(half, -1L))
+        assertEquals(half, tighter(half, half * 2))
+        assertEquals(0L, tighter(half, 0L))
+        assertEquals(half, tighter(-1L, half))
+    }
+
+    @Test
+    fun `the arc is empty with everything left and full with nothing left`() {
+        assertEquals(0f, usedShare(30L, 30L), 0f)
+        assertEquals(0.75f, usedShare(10L, 40L), 0f)
+        assertEquals(1f, usedShare(0L, 30L), 0f)
+        assertEquals("no limit", 0f, usedShare(null, -1L), 0f)
+        assertEquals("a limit of nothing", 1f, usedShare(0L, 0L), 0f)
+    }
+
+    @Test
+    fun `the lock button says when it ends, and can still be pressed to tighten`() {
         var asked = 0
         var until by mutableStateOf<String?>(null)
         compose.setContent { AppBudgetTheme(darkTheme = true) { LockButton(until = until) { asked++ } } }
         compose.onNodeWithText("Lock").performClick()
         settle()
-        assertEquals(1, asked)
         until = "tomorrow"
-        compose.onNodeWithText("Locked until tomorrow").assertIsNotEnabled()
+        compose.onNodeWithText("Locked until tomorrow").performClick()
+        settle()
+        assertEquals(2, asked)
     }
 
     @Test
@@ -177,34 +229,36 @@ class PanelsTest {
     }
 
     @Test
-    fun `locking keeps a limit that was changed and not yet saved`() {
+    fun `locking keeps hours that were changed and not yet saved`() {
         val prefs = open()
         val page = compose.onNode(hasScrollToNodeAction())
 
-        // Step 1: change the daily limit, and leave it unsaved.
-        page.performScrollToNode(hasText("Each day"))
-        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))[0]
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(60f) }
-        compose.waitForIdle()
+        // Step 1: change when the limits start, and leave it unsaved.
+        page.performScrollToNode(hasContentDescription("Limits start at 17:00"))
+        compose.onNodeWithContentDescription("Limits start at 17:00").performClick()
+        settle()
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("18")
+        settle()
+        compose.onNodeWithText("Set").performClick()
+        settle()
         compose.onNodeWithText("Save").assertExists()
-        assertEquals(30L, TimeUnit.MILLISECONDS.toMinutes(prefs.loadSettings().dailyBudgetMillis))
+        assertEquals(17 * 60, prefs.loadSettings().windowStartMinuteOfDay)
 
-        // Step 2: go back up and lock for a week.
+        // Step 2: set a limit and lock for a week.
         page.performScrollToNode(hasText("Lock"))
         compose.onNodeWithText("Lock").performClick()
         settle()
-        compose.onNodeWithText("Lock for how long?").assertExists()
-        compose.onNodeWithText("7 days").performClick()
-        settle()
-        compose.onNode(hasText("Lock") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        slide(0, 60f)
+        press("7 days")
+        compose.onNode(hasText("Lock") and hasClickAction() and hasAnyAncestor(isDialog())).performScrollTo().performClick()
         settle()
 
-        // Step 3: the lock is on, the limit went with it, and there is nothing left to save.
-        val now = System.currentTimeMillis()
+        // Step 3: the lock is on, both went with it, and there is nothing left to save.
         val saved = prefs.loadSettings()
+        assertEquals(18 * 60, saved.windowStartMinuteOfDay)
         assertEquals(60L, TimeUnit.MILLISECONDS.toMinutes(saved.dailyBudgetMillis))
-        assertEquals(true, saved.isLockedAt(now + TimeUnit.DAYS.toMillis(6)))
+        assertEquals(true, saved.isLockedAt(System.currentTimeMillis() + TimeUnit.DAYS.toMillis(6)))
         compose.onNodeWithText("Save").assertDoesNotExist()
-        compose.onNodeWithText("Lock for how long?").assertDoesNotExist()
+        compose.onNodeWithText("Set your limits").assertDoesNotExist()
     }
 }

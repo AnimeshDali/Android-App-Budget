@@ -67,6 +67,9 @@ object BudgetStatusReader {
             windowStartMillis = windowStart,
             nowMillis = nowMillis,
             screenIsOn = isScreenOn(context),
+            windowEndMillis = windowStart + TimeUnit.MINUTES.toMillis(
+                (settings.windowEndMinuteOfDay - settings.windowStartMinuteOfDay).toLong(),
+            ),
         )
 
         // Step 2: Record today's figure, which is what next week's totals are built from.

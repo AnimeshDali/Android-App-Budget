@@ -30,13 +30,13 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
 // How long a finger rests on the bird before it counts as stroking it.
-private const val REST_MILLIS = 260L
+internal const val REST_MILLIS = 260L
 
 // How far outside a part a touch still counts. The eyes are smaller than a fingertip.
-private val SLACK = 14.dp
+internal val SLACK = 14.dp
 
 // The parts that can be stroked. Nothing with an eye in it.
-private val SOFT = setOf(RoosterPart.HEAD, RoosterPart.NECK, RoosterPart.BODY, RoosterPart.COMB)
+internal val SOFT = setOf(RoosterPart.HEAD, RoosterPart.NECK, RoosterPart.BODY, RoosterPart.COMB)
 
 // Function that lets the bird feel a finger on whatever this is applied to.
 // Variables:
