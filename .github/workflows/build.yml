@@ -45,8 +45,19 @@ jobs:
 
       # The tests cover the time arithmetic and the settings lock, which are the parts a
       # person cannot eyeball. A failure here stops the APK being published.
-      - name: Run the unit tests
-        run: gradle :app:test --no-daemon --stacktrace
+      # Recording draws the screen to PNG files as well as running every test, so this one
+      # command does both jobs. Robolectric renders Compose on the JVM, so there is no
+      # emulator here and nothing to wait for.
+      - name: Run the unit tests and record the screenshots
+        run: gradle :app:test --no-daemon --stacktrace -Proborazzi.test.record=true
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/build/outputs/roborazzi/
+          if-no-files-found: warn
 
       - name: Build the debug APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace

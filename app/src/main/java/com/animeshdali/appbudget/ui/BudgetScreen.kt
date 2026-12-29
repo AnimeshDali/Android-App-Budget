@@ -482,7 +482,7 @@ fun BudgetScreen(
 // status is the current measurement, or null while it is being taken.
 // usageAccess says whether the app may measure at all.
 @Composable
-private fun Moment(status: BudgetStatus?, usageAccess: Boolean) {
+internal fun Moment(status: BudgetStatus?, usageAccess: Boolean) {
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,

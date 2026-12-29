@@ -36,6 +36,26 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests {
+            // The screenshot tests draw real resources, so the test JVM needs them.
+            isIncludeAndroidResources = true
+            all {
+                // Roborazzi reads these as system properties. Its Gradle plugin would set
+                // them, but that plugin tracks the newest AGP and this project is pinned, so
+                // the three lines are here instead and -P reaches the tests as it documents.
+                for (name in listOf(
+                    "roborazzi.test.record",
+                    "roborazzi.test.compare",
+                    "roborazzi.test.verify",
+                )) {
+                    it.systemProperty(name, project.findProperty(name)?.toString() ?: "false")
+                }
+                it.systemProperty("robolectric.logging", "stdout")
+            }
+        }
+    }
 }
 
 dependencies {
@@ -50,4 +70,12 @@ dependencies {
     implementation(libs.androidx.material.icons.core)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
+
+    // Screenshot tests. Robolectric renders Compose on the JVM, so these run in the same
+    // task as the other unit tests and need no emulator and no device.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.androidx.ui.test.junit4)
 }
