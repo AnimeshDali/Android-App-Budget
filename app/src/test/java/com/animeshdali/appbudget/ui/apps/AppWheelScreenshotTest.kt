@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.animeshdali.appbudget.ui.InstalledApp
-import com.animeshdali.appbudget.ui.theme.DapheWatchTheme
+import com.animeshdali.appbudget.ui.theme.DanfeWatchTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -61,7 +61,7 @@ class AppWheelScreenshotTest {
         dark: Boolean = true,
     ) {
         captureRoboImage("build/outputs/roborazzi/wheel-$name.png") {
-            DapheWatchTheme(darkTheme = dark) {
+            DanfeWatchTheme(darkTheme = dark) {
                 Box(
                     Modifier
                         .fillMaxSize()

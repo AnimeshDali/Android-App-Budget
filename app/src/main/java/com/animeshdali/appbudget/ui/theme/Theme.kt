@@ -1,7 +1,7 @@
 // The theme. Builds both schemes from Color.kt and applies the type and the shapes.
 // Input  is the content to draw.
 // Output is that content, inside MaterialTheme.
-// Usage: wrap the whole app in DapheWatchTheme { ... }, in MainActivity and in any preview
+// Usage: wrap the whole app in DanfeWatchTheme { ... }, in MainActivity and in any preview
 //   or screenshot test, so every surface is drawn from one place.
 //
 // Dynamic colour is deliberately not offered. It takes the palette from the user's
@@ -92,7 +92,7 @@ private val LightScheme = lightColorScheme(
 // darkTheme says which scheme to use; it follows the system by default.
 // content is what to draw.
 @Composable
-fun DapheWatchTheme(
+fun DanfeWatchTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {

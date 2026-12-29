@@ -32,7 +32,7 @@ import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.service.BlockOverlay
 import com.animeshdali.appbudget.ui.BudgetScreen
 import com.animeshdali.appbudget.ui.sound.rememberSpeaker
-import com.animeshdali.appbudget.ui.theme.DapheWatchTheme
+import com.animeshdali.appbudget.ui.theme.DanfeWatchTheme
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.util.concurrent.TimeUnit
@@ -58,7 +58,7 @@ class DanpheScreenshotTest {
     // Function that draws the bird with a page of lines scrolled some way over it.
     private fun shoot(name: String, dark: Boolean, scrolledDp: Int, mood: DanpheMood) {
         captureRoboImage("build/outputs/roborazzi/danphe-$name.png") {
-            DapheWatchTheme(darkTheme = dark) {
+            DanfeWatchTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val density = LocalDensity.current.density
                     Box(Modifier.fillMaxSize()) {
@@ -111,7 +111,7 @@ class DanpheScreenshotTest {
     @Test
     fun `the bird on the blocking panel`() {
         captureRoboImage("build/outputs/roborazzi/danphe-panel.png") {
-            DapheWatchTheme(darkTheme = true) {
+            DanfeWatchTheme(darkTheme = true) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     AndroidView(
                         factory = { DanpheView(it, DanpheMood.STARING, sounds = false) },
@@ -151,7 +151,7 @@ class DanpheScreenshotTest {
         captureRoboImage("build/outputs/roborazzi/screen-$name.png") {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
-                DapheWatchTheme(darkTheme = dark) {
+                DanfeWatchTheme(darkTheme = dark) {
                     BudgetScreen(
                         prefs = prefs,
                         hasUsageAccess = { true },

@@ -1,4 +1,4 @@
-# Daphe Watch
+# Danfe Watch
 
 An Android app that gives chosen apps a time budget inside a window of the day, and puts a
 blocking panel over them once the budget is spent.
@@ -20,7 +20,7 @@ blocking panel over them once the budget is spent.
   off, the window can widen but not narrow, and the lock cannot be cut short.
 
 - **Counts the time you save**, against how you used the same apps in the same hours before.
-- **A daphe.** The Himalayan monal, in 3D. It watches your finger, minds being poked in the eye, likes having its
+- **A danfe.** The Himalayan monal, in 3D. It watches your finger, minds being poked in the eye, likes having its
   neck stroked, and will turn its back on you if you keep at it. Sounds can be switched
   off.
 
@@ -28,7 +28,7 @@ blocking panel over them once the budget is spent.
 
 No Android Studio needed. Open this on the phone itself:
 
-**[Download the APK](https://github.com/AnimeshDali/Daphe-Watch/releases/latest)**
+**[Download the APK](https://github.com/AnimeshDali/Danfe-Watch/releases/latest)**
 
 1. Tap the `.apk` under Assets. Android will ask you to allow installing from your browser.
 2. Open it when the download finishes, and install.

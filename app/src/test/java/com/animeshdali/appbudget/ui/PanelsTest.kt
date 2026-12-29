@@ -39,7 +39,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.animeshdali.appbudget.data.Prefs
-import com.animeshdali.appbudget.ui.theme.DapheWatchTheme
+import com.animeshdali.appbudget.ui.theme.DanfeWatchTheme
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -80,7 +80,7 @@ class PanelsTest {
     private val done = ArrayList<String>()
     private fun ask(daily: Long = 30L, weekly: Long = -1L, lockedUntil: String? = null) = compose.setContent {
         fun minutes(millis: Long) = if (millis < 0) "none" else TimeUnit.MILLISECONDS.toMinutes(millis).toString()
-        DapheWatchTheme(darkTheme = true) {
+        DanfeWatchTheme(darkTheme = true) {
             LockPanel(
                 daily = TimeUnit.MINUTES.toMillis(daily),
                 weekly = if (weekly < 0) weekly else TimeUnit.MINUTES.toMillis(weekly),
@@ -160,7 +160,7 @@ class PanelsTest {
     fun `the lock button says when it ends, and can still be pressed to tighten`() {
         var asked = 0
         var until by mutableStateOf<String?>(null)
-        compose.setContent { DapheWatchTheme(darkTheme = true) { LockButton(until = until) { asked++ } } }
+        compose.setContent { DanfeWatchTheme(darkTheme = true) { LockButton(until = until) { asked++ } } }
         compose.onNodeWithText("Lock").performClick()
         settle()
         until = "tomorrow"
@@ -173,7 +173,7 @@ class PanelsTest {
     fun `each clock opens its own end`() {
         val opened = ArrayList<String>()
         compose.setContent {
-            DapheWatchTheme(darkTheme = true) {
+            DanfeWatchTheme(darkTheme = true) {
                 ClockButtons("17:00", "Midnight", { opened += "start" }, { opened += "end" })
             }
         }
@@ -192,7 +192,7 @@ class PanelsTest {
         val prefs = Prefs(app)
         prefs.saveSettings(prefs.loadSettings().copy(dailyBudgetMillis = TimeUnit.MINUTES.toMillis(30)))
         compose.setContent {
-            DapheWatchTheme(darkTheme = true) {
+            DanfeWatchTheme(darkTheme = true) {
                 BudgetScreen(prefs, { true }, { true }, {}, {}, {}, {}, {})
             }
         }

@@ -23,7 +23,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.animeshdali.appbudget.ui.theme.DapheWatchTheme
+import com.animeshdali.appbudget.ui.theme.DanfeWatchTheme
 import com.animeshdali.appbudget.usage.SavedReport
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.util.concurrent.TimeUnit
@@ -55,7 +55,7 @@ class PanelsScreenshotTest {
         captureRoboImage("build/outputs/roborazzi/panel-$name.png") {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
-                DapheWatchTheme(darkTheme = dark) {
+                DanfeWatchTheme(darkTheme = dark) {
                     Surface(color = MaterialTheme.colorScheme.surface) { content() }
                 }
             }

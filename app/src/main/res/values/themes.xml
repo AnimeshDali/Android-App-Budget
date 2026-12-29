@@ -3,7 +3,7 @@
      the overlay window is built from. The app's own screen takes its colours from
      ui/theme/Theme.kt instead. -->
 <resources>
-    <style name="Theme.DapheWatch" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.DanfeWatch" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@color/slate1</item>
         <item name="android:navigationBarColor">@color/slate1</item>
         <item name="android:windowBackground">@color/slate1</item>

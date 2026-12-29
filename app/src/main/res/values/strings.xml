@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Daphe Watch</string>
+    <string name="app_name">Danfe Watch</string>
 
     <!-- The screen -->
-    <string name="screen_title">Daphe Watch</string>
+    <string name="screen_title">Danfe Watch</string>
 
     <!-- The moment: time left -->
     <string name="left_today">Left today</string>
@@ -93,7 +93,7 @@
     <!-- The menu -->
     <string name="menu_open">Open the menu</string>
     <string name="about">About</string>
-    <string name="about_what">Daphe Watch gives the apps you choose a daily and a weekly time limit, during the hours you set. When the time runs out, it covers them until the limit resets. Lock your settings, and the limits can only get stricter until the lock ends.</string>
+    <string name="about_what">Danfe Watch gives the apps you choose a daily and a weekly time limit, during the hours you set. When the time runs out, it covers them until the limit resets. Lock your settings, and the limits can only get stricter until the lock ends.</string>
     <string name="about_private">It has no internet access, so nothing about how you use your phone leaves it.</string>
     <string name="about_by">Built by Animesh Dali</string>
     <string name="about_version">Version %1$s</string>
@@ -110,7 +110,7 @@
     <string name="blocked_go_home">Home</string>
 
     <!-- The notification -->
-    <string name="notif_channel">Daphe Watch</string>
+    <string name="notif_channel">Danfe Watch</string>
     <string name="notif_channel_why">Shows how much watched-app time is left</string>
     <string name="notif_starting">Starting</string>
     <string name="notif_blocking">Blocking now</string>
