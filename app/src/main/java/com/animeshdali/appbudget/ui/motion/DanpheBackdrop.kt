@@ -1,16 +1,16 @@
-// Draws the rooster behind the page and keeps it moving.
-// Input  is where the page is, the bird's mood, and what it feels through its RoosterScene.
+// Draws the danphe behind the page and keeps it moving.
+// Input  is where the page is, the bird's mood, and what it feels through its DanpheScene.
 // Output is a canvas behind whatever is put on top of it.
 //
-// The shape is in Rooster.kt, the movement in RoosterMotion.kt, the placing in
-// RoosterStage.kt and the touching in RoosterTouch.kt. This file only draws them.
+// The shape is in Danphe.kt, the movement in DanpheMotion.kt, the placing in
+// DanpheStage.kt and the touching in DanpheTouch.kt. This file only draws them.
 //
 // The triangles go to the graphics chip in one call. It can only draw them from Android 10,
 // so an older phone gets the bird standing still, painted into a half-size picture instead.
 //
 // Usage: from Compose, inside a Box, before the page
-//   val scene = rememberRoosterScene(rememberSpeaker(on = true))
-//   RoosterBackdrop(scene, stage = { width, height -> RoosterStage(...) }, mood = mood,
+//   val scene = rememberDanpheScene(rememberSpeaker(on = true))
+//   DanpheBackdrop(scene, stage = { width, height -> DanpheStage(...) }, mood = mood,
 //       modifier = Modifier.matchParentSize())
 package com.animeshdali.appbudget.ui.motion
 
@@ -42,18 +42,27 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.animeshdali.appbudget.ui.sound.Noise
 import com.animeshdali.appbudget.ui.sound.Speaker
+import com.animeshdali.appbudget.ui.theme.BirdBlue
+import com.animeshdali.appbudget.ui.theme.BirdCopper
+import com.animeshdali.appbudget.ui.theme.BirdCopperPale
+import com.animeshdali.appbudget.ui.theme.BirdFlight
+import com.animeshdali.appbudget.ui.theme.BirdGreen
+import com.animeshdali.appbudget.ui.theme.BirdHorn
 import com.animeshdali.appbudget.ui.theme.BirdInk
-import com.animeshdali.appbudget.ui.theme.BodyShade
-import com.animeshdali.appbudget.ui.theme.BodyWarm
-import com.animeshdali.appbudget.ui.theme.CombRed
+import com.animeshdali.appbudget.ui.theme.BirdLeg
+import com.animeshdali.appbudget.ui.theme.BirdMagenta
+import com.animeshdali.appbudget.ui.theme.BirdOrange
+import com.animeshdali.appbudget.ui.theme.BirdRed
+import com.animeshdali.appbudget.ui.theme.BirdSkin
+import com.animeshdali.appbudget.ui.theme.BirdTeal
+import com.animeshdali.appbudget.ui.theme.BirdVelvet
+import com.animeshdali.appbudget.ui.theme.BirdViolet
+import com.animeshdali.appbudget.ui.theme.BirdYellow
 import com.animeshdali.appbudget.ui.theme.EyeDark
+import com.animeshdali.appbudget.ui.theme.EyeIris
 import com.animeshdali.appbudget.ui.theme.EyeWhite
-import com.animeshdali.appbudget.ui.theme.FeatherDeep
-import com.animeshdali.appbudget.ui.theme.FeatherMid
-import com.animeshdali.appbudget.ui.theme.FeatherMint
-import com.animeshdali.appbudget.ui.theme.FeatherPale
-import com.animeshdali.appbudget.ui.theme.PoleTan
-import com.animeshdali.appbudget.ui.theme.TwineBrown
+import com.animeshdali.appbudget.ui.theme.PostBark
+import com.animeshdali.appbudget.ui.theme.PostMoss
 
 // How long to leave between pictures while the bird is only idling. Thirty a second is
 // plenty for breathing, and drawing no more than that is kinder to the battery.
@@ -63,24 +72,32 @@ private const val CALM_NANOS = 32_000_000L
 private val CHIP_DRAWS_TRIANGLES = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
 // The bird's paints, from the palette. They are the same in light and dark.
-private fun birdPaint() = RoosterPaint(
-    featherDeep = FeatherDeep.toArgb(),
-    featherMid = FeatherMid.toArgb(),
-    featherPale = FeatherPale.toArgb(),
-    featherMint = FeatherMint.toArgb(),
-    body = BodyWarm.toArgb(),
-    bodyShade = BodyShade.toArgb(),
-    comb = CombRed.toArgb(),
-    pole = PoleTan.toArgb(),
-    twine = TwineBrown.toArgb(),
+private fun birdPaint() = DanphePaint(
+    velvet = BirdVelvet.toArgb(),
+    green = BirdGreen.toArgb(),
+    red = BirdRed.toArgb(),
+    orange = BirdOrange.toArgb(),
+    yellow = BirdYellow.toArgb(),
+    teal = BirdTeal.toArgb(),
+    blue = BirdBlue.toArgb(),
+    violet = BirdViolet.toArgb(),
+    magenta = BirdMagenta.toArgb(),
+    flight = BirdFlight.toArgb(),
+    copper = BirdCopper.toArgb(),
+    copperPale = BirdCopperPale.toArgb(),
+    skin = BirdSkin.toArgb(),
+    horn = BirdHorn.toArgb(),
+    leg = BirdLeg.toArgb(),
+    bark = PostBark.toArgb(),
+    moss = PostMoss.toArgb(),
     eyeWhite = EyeWhite.toArgb(),
+    iris = EyeIris.toArgb(),
     eyeDark = EyeDark.toArgb(),
     ink = BirdInk.toArgb(),
 )
-
-// Puts a built rooster on an Android canvas.
-private class RoosterPainter {
-    val rooster = Rooster(birdPaint())
+// Puts a built danphe on an Android canvas.
+private class DanphePainter {
+    val danphe = Danphe(birdPaint())
 
     // White, because the triangles' own colours are multiplied by it.
     private val brush = Paint().apply { color = android.graphics.Color.WHITE }
@@ -129,9 +146,9 @@ private class RoosterPainter {
     private fun put(canvas: Canvas) {
         canvas.drawVertices(
             Canvas.VertexMode.TRIANGLES,
-            rooster.triangles * 6, rooster.corners, 0,
+            danphe.triangles * 6, danphe.corners, 0,
             null, 0,
-            rooster.colours, 0,
+            danphe.colours, 0,
             null, 0, 0,
             brush,
         )
@@ -140,11 +157,11 @@ private class RoosterPainter {
 
 // One bird: how it was last drawn, how it is moving, and what it can feel. Everything here
 // is used from the main thread only.
-internal class RoosterScene(context: Context, private val speaker: Speaker) {
-    internal val rooster get() = painter.rooster
-    private val painter = RoosterPainter()
-    val motion = RoosterMotion()
-    val balance = RoosterBalance(context) { lean = it }
+internal class DanpheScene(context: Context, private val speaker: Speaker) {
+    internal val danphe get() = painter.danphe
+    private val painter = DanphePainter()
+    val motion = DanpheMotion()
+    val balance = DanpheBalance(context) { lean = it }
 
     var width = 0f
     var height = 0f
@@ -158,7 +175,7 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
     var still = false
 
     // The part most recently tapped, or null when that was beside the bird.
-    var lastTapped: RoosterPart? = null
+    var lastTapped: DanphePart? = null
         private set
 
     private var finger: Offset? = null
@@ -167,14 +184,14 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
     private var lean = 0f
 
     // Function that says what the bird feels now, in its own units.
-    fun senses(): RoosterSenses {
+    fun senses(): DanpheSenses {
         val at = finger
-        val unit = rooster.unit
-        if (at == null || unit <= 0f) return RoosterSenses(lean = lean)
-        return RoosterSenses(
+        val unit = danphe.unit
+        if (at == null || unit <= 0f) return DanpheSenses(lean = lean)
+        return DanpheSenses(
             watching = true,
-            lookX = (at.x - rooster.headAtX) / unit,
-            lookY = (rooster.headAtY - at.y) / unit,
+            lookX = (at.x - danphe.headAtX) / unit,
+            lookY = (danphe.headAtY - at.y) / unit,
             petting = stroking,
             pull = pull?.div(unit),
             lean = lean,
@@ -192,7 +209,7 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
     // now is the time of the frame, in nanoseconds.
     // at is where everything is, and mood what the bird makes of the budget.
     // Returns the new pose, or null when there is no need to draw it again yet.
-    fun advance(now: Long, at: RoosterStage, mood: RoosterMood): RoosterPose? {
+    fun advance(now: Long, at: DanpheStage, mood: DanpheMood): DanphePose? {
         // GUARD: nothing has been measured before the first drawing.
         if (last == 0L || height <= 0f) {
             last = now
@@ -212,12 +229,12 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
         return motion.step(seconds, clock, at.cover, at.travel, speed, mood, felt)
     }
 
-    fun draw(canvas: Canvas, pose: RoosterPose, at: RoosterStage) {
-        rooster.build(pose, at.frame())
+    fun draw(canvas: Canvas, pose: DanphePose, at: DanpheStage) {
+        danphe.build(pose, at.frame())
         painter.draw(canvas, width, height, at.edge, at.wash)
     }
 
-    fun partAt(at: Offset, slack: Float): RoosterPart? = rooster.partAt(at.x, at.y, slack)
+    fun partAt(at: Offset, slack: Float): DanphePart? = danphe.partAt(at.x, at.y, slack)
 
     fun look(at: Offset) {
         finger = at
@@ -231,7 +248,7 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
         pull = pixels
     }
 
-    fun tap(part: RoosterPart?) {
+    fun tap(part: DanphePart?) {
         lastTapped = part
         // GUARD: standing still, nothing ever moves its patience on, so a poke that wore it
         // out would leave it sulking for good. There it only makes its noise.
@@ -241,7 +258,7 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
 
     // Function that ends a touch. A pole pulled well over squeaks as it springs back.
     fun letGo() {
-        val far = pull?.div(rooster.unit.coerceAtLeast(1f)) ?: 0f
+        val far = pull?.div(danphe.unit.coerceAtLeast(1f)) ?: 0f
         if (!motion.sulking && kotlin.math.abs(far) > 0.35f) speaker.play(Noise.SQUEAK)
         finger = null
         stroking = false
@@ -254,9 +271,9 @@ internal class RoosterScene(context: Context, private val speaker: Speaker) {
 // Variables:
 // speaker plays its noises.
 @Composable
-internal fun rememberRoosterScene(speaker: Speaker): RoosterScene {
+internal fun rememberDanpheScene(speaker: Speaker): DanpheScene {
     val context = LocalContext.current
-    val scene = remember(context, speaker) { RoosterScene(context.applicationContext, speaker) }
+    val scene = remember(context, speaker) { DanpheScene(context.applicationContext, speaker) }
     scene.still = motionIsOff() || !CHIP_DRAWS_TRIANGLES
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -279,21 +296,21 @@ internal fun rememberRoosterScene(speaker: Speaker): RoosterScene {
 
 // Function that draws the bird behind a page.
 // Variables:
-// scene is the bird, from rememberRoosterScene.
+// scene is the bird, from rememberDanpheScene.
 // stage says where everything is, given the width and height of the canvas. It is called
 //   while drawing, so scrolling redraws the bird without rebuilding the page.
 // mood is what the bird makes of the budget.
 // modifier is the usual.
 @Composable
-internal fun RoosterBackdrop(
-    scene: RoosterScene,
-    stage: (Float, Float) -> RoosterStage,
-    mood: RoosterMood,
+internal fun DanpheBackdrop(
+    scene: DanpheScene,
+    stage: (Float, Float) -> DanpheStage,
+    mood: DanpheMood,
     modifier: Modifier = Modifier,
 ) {
     val where by rememberUpdatedState(stage)
     val still = scene.still
-    val pose = remember { mutableStateOf<RoosterPose?>(null) }
+    val pose = remember { mutableStateOf<DanphePose?>(null) }
 
     if (!still) {
         LaunchedEffect(scene, mood) {
@@ -311,7 +328,7 @@ internal fun RoosterBackdrop(
         scene.height = size.height
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val at = where(size.width, size.height)
-        val standing = (if (still) null else pose.value) ?: RoosterMotion.still(at.cover, at.travel, mood)
+        val standing = (if (still) null else pose.value) ?: DanpheMotion.still(at.cover, at.travel, mood)
         drawIntoCanvas { scene.draw(it.nativeCanvas, standing, at) }
     }
 }

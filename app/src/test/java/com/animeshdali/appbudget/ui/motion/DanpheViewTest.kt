@@ -30,10 +30,10 @@ import org.robolectric.shadows.ShadowChoreographer
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xhdpi")
-class RoosterViewTest {
+class DanpheViewTest {
 
     private lateinit var root: ViewGroup
-    private lateinit var bird: RoosterView
+    private lateinit var bird: DanpheView
 
     @Before
     fun putItOnTheScreen() {
@@ -46,14 +46,14 @@ class RoosterViewTest {
         ShadowChoreographer.setPaused(true)
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         // Step 3: the bird, drawn once by hand so that every part has a place to be touched.
-        bird = RoosterView(activity, RoosterMood.STARING, sounds = false)
+        bird = DanpheView(activity, DanpheMood.STARING, sounds = false)
         root.addView(bird, 700, 520)
         letPass(100)
         bird.draw(Canvas(Bitmap.createBitmap(700, 520, Bitmap.Config.ARGB_8888)))
     }
 
-    private val headX get() = bird.scene.rooster.headAtX
-    private val neckY get() = bird.scene.rooster.headAtY + 0.45f * bird.scene.rooster.unit
+    private val headX get() = bird.scene.danphe.headAtX
+    private val neckY get() = bird.scene.danphe.headAtY + 0.45f * bird.scene.danphe.unit
 
     private fun touch(action: Int, x: Float, y: Float) {
         val event = MotionEvent.obtain(0L, 0L, action, x, y, 0)
@@ -68,7 +68,7 @@ class RoosterViewTest {
         touch(MotionEvent.ACTION_DOWN, headX, neckY)
         assertTrue(bird.scene.senses().watching)
         touch(MotionEvent.ACTION_UP, headX, neckY)
-        assertEquals(RoosterPart.NECK, bird.scene.lastTapped)
+        assertEquals(DanphePart.NECK, bird.scene.lastTapped)
         assertFalse(bird.scene.senses().watching)
     }
 

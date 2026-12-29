@@ -1,6 +1,6 @@
-// Decides how the rooster is standing from one moment to the next.
+// Decides how the danphe is standing from one moment to the next.
 // Input  is the time, how far the screen has been scrolled, how fast, and the bird's mood.
-// Output is a RoosterPose for Rooster to draw.
+// Output is a DanphePose for Danphe to draw.
 //
 // Plain Kotlin with no Android in it, so the movement is unit tested on the JVM.
 //
@@ -9,17 +9,17 @@
 //   Step 1: as the page rises over it, it cranes its neck to keep watching.
 //   Step 2: when the page reaches its chin, it ducks.
 //   Step 3: once it is behind the page, it turns round to look at the viewer.
-// A fast flick also bends the pole like a spring, and the bird flaps and squawks.
+// A fast flick also bends the pole like a spring, and the bird flaps and calls.
 //
 // It answers to being touched. It watches a finger, flinches from a poke in the eye, shuts
 // its eyes when stroked, lets its pole be pulled over and let go, keeps its balance when the
 // phone is tipped, and turns its back on anyone who will not leave it alone.
 //
-// Usage: called from RoosterBackdrop.kt
-//   val motion = RoosterMotion()
+// Usage: called from DanpheBackdrop.kt
+//   val motion = DanpheMotion()
 //   val pose = motion.step(seconds, clock, cover, travel, speed, mood, senses)
 //   val noise = motion.poke(part)
-//   val parked = RoosterMotion.still(cover, travel, mood)
+//   val parked = DanpheMotion.still(cover, travel, mood)
 package com.animeshdali.appbudget.ui.motion
 
 import com.animeshdali.appbudget.ui.sound.Noise
@@ -35,7 +35,7 @@ import kotlin.math.sqrt
 // DOZING: the limits are off, or it is outside the hours they cover.
 // AWAKE: there is time left.
 // STARING: there is none.
-enum class RoosterMood { DOZING, AWAKE, STARING }
+enum class DanpheMood { DOZING, AWAKE, STARING }
 
 // What the bird can feel at one moment.
 // watching says a finger is down, and lookX and lookY where it is from the bird's head, in
@@ -44,7 +44,7 @@ enum class RoosterMood { DOZING, AWAKE, STARING }
 // pull is how far sideways its pole is being dragged, in the same units, or null for not.
 // lean is which way is up: 0 with the phone upright, towards 1 as it is tipped to the left
 //   and towards -1 as it is tipped to the right.
-data class RoosterSenses(
+data class DanpheSenses(
     val watching: Boolean = false,
     val lookX: Float = 0f,
     val lookY: Float = 0f,
@@ -53,7 +53,7 @@ data class RoosterSenses(
     val lean: Float = 0f,
 )
 
-class RoosterMotion {
+class DanpheMotion {
 
     // A value on a spring. speed is how quickly it answers and grip how soon it settles:
     // below 1 it overshoots first.
@@ -67,7 +67,7 @@ class RoosterMotion {
 
     private val pole = Sprung(speed = 8.5f, grip = 0.16f, at = 0f)
     private val neck = Sprung(speed = 13f, grip = 0.42f, at = 0f)
-    private val turn = Sprung(speed = 5f, grip = 0.85f, at = RoosterPose.REST_YAW)
+    private val turn = Sprung(speed = 5f, grip = 0.85f, at = DanphePose.REST_YAW)
     private val tail = Sprung(speed = 9f, grip = 0.40f, at = 0f)
     private var fluster = 0f
 
@@ -110,7 +110,7 @@ class RoosterMotion {
     // Variables:
     // part is what was tapped, or null for the empty stage beside it.
     // Returns the noise it makes, or null for none.
-    fun poke(part: RoosterPart?): Noise? {
+    fun poke(part: DanphePart?): Noise? {
         // Step 1: while it sulks, all anyone gets is a flick of the tail.
         if (sulking) {
             tail.moving += 7f
@@ -127,23 +127,23 @@ class RoosterMotion {
         }
         // Step 4: otherwise it depends where.
         return when (part) {
-            RoosterPart.NEAR_EYE, RoosterPart.FAR_EYE -> {
-                if (part == RoosterPart.NEAR_EYE) winceNear = 1.6f else winceFar = 1.6f
+            DanphePart.NEAR_EYE, DanphePart.FAR_EYE -> {
+                if (part == DanphePart.NEAR_EYE) winceNear = 1.6f else winceFar = 1.6f
                 neck.moving -= 4.5f
                 pole.moving -= 1.1f
                 Noise.SQUEAK
             }
-            RoosterPart.COMB, RoosterPart.BEAK -> {
+            DanphePart.CREST, DanphePart.BEAK -> {
                 fluster = max(fluster, 0.60f)
                 neck.moving += 3.2f
                 Noise.SQUAWK
             }
-            RoosterPart.TAIL -> {
+            DanphePart.TAIL -> {
                 tail.moving += 11f
                 pole.moving += 1.3f
                 Noise.SQUEAK
             }
-            RoosterPart.HEAD, RoosterPart.NECK, RoosterPart.BODY -> {
+            DanphePart.HEAD, DanphePart.NECK, DanphePart.BODY -> {
                 startle()
                 Noise.SQUEAK
             }
@@ -161,9 +161,9 @@ class RoosterMotion {
     // senses is what it can feel.
     // Returns the pose.
     fun step(
-        seconds: Float, clock: Double, cover: Float, travel: Float, speed: Float, mood: RoosterMood,
-        senses: RoosterSenses = RoosterSenses(),
-    ): RoosterPose {
+        seconds: Float, clock: Double, cover: Float, travel: Float, speed: Float, mood: DanpheMood,
+        senses: DanpheSenses = DanpheSenses(),
+    ): DanphePose {
         // GUARD: a long gap between frames would throw a spring off for good, so time is
         // capped, and cut into steps small enough for the stiffest spring to be steady.
         var left = seconds.coerceIn(0f, 0.10f)
@@ -209,7 +209,7 @@ class RoosterMotion {
         }
 
         // Step 1: the idle movement, which is only a matter of what time it is.
-        val calm = mood != RoosterMood.DOZING
+        val calm = mood != DanpheMood.DOZING
         val pace = if (calm) 2.4 else 7.0
         val slot = floor(clock / pace).toInt()
         val snap = smooth((((clock / pace) - slot) * pace / 0.16).toFloat())
@@ -233,7 +233,7 @@ class RoosterMotion {
             neck = neck.at.coerceIn(-0.55f, 0.32f),
             cock = (cockWas + (cockNow - cockWas) * snap) * steady,
             glance = (glanceWas + (glanceNow - glanceWas) * snap) * steady,
-            blink = if (mood == RoosterMood.STARING) 0f else blinkAt(clock),
+            blink = if (mood == DanpheMood.STARING) 0f else blinkAt(clock),
             eyeA = wander(clock, 1.7, 3),
             eyeB = wander(clock, 1.1, 8),
             breath = sin((clock * (if (calm) 1.9 else 1.0)) % TAU).toFloat(),
@@ -284,14 +284,14 @@ class RoosterMotion {
 
         // The angles the head is cocked to, one after another, and the turn that goes with
         // each. The first pair is the pose the bird is parked in.
-        private val COCK = floatArrayOf(RoosterPose.REST_HEAD_ROLL, 0.34f, -0.12f, -0.80f, 0.55f, -0.40f)
+        private val COCK = floatArrayOf(DanphePose.REST_HEAD_ROLL, 0.34f, -0.12f, -0.80f, 0.55f, -0.40f)
         private val GLANCE = floatArrayOf(0f, 0.30f, -0.45f, 0.10f, 0.22f, -0.20f, 0.36f)
 
         // Function that gives the pose with nothing moving, for a phone with animations
         // switched off. It still follows the scroll, because that is a position the finger
         // sets and not an animation.
         // Variables are as for step.
-        fun still(cover: Float, travel: Float, mood: RoosterMood): RoosterPose = pose(
+        fun still(cover: Float, travel: Float, mood: DanpheMood): DanphePose = pose(
             cover = cover,
             travel = travel,
             mood = mood,
@@ -309,29 +309,29 @@ class RoosterMotion {
         // Function that puts a pose together from its parts, the same way whether the bird
         // is moving or parked, so the two can never disagree about what scrolling does.
         private fun pose(
-            cover: Float, travel: Float, mood: RoosterMood, yaw: Float, neck: Float,
+            cover: Float, travel: Float, mood: DanpheMood, yaw: Float, neck: Float,
             cock: Float, glance: Float, blink: Float, eyeA: Float, eyeB: Float,
             breath: Float, ripple: Float,
-        ): RoosterPose {
+        ): DanphePose {
             // How much it is looking down at the page's edge: most when the edge is close.
             val watching = smooth(cover / 0.45f) * (1f - smooth((travel - 0.35f) / 0.5f))
             // How much it has turned to the viewer.
-            val facing = if (mood == RoosterMood.STARING) 1f else smooth((travel - 0.35f) / 0.7f)
+            val facing = if (mood == DanpheMood.STARING) 1f else smooth((travel - 0.35f) / 0.7f)
             val loose = (1f - 0.75f * watching) * (1f - 0.7f * facing)
             val lids = when (mood) {
-                RoosterMood.DOZING -> 0.62f
-                RoosterMood.AWAKE -> 0.10f + 0.22f * facing
-                RoosterMood.STARING -> 0.22f
+                DanpheMood.DOZING -> 0.62f
+                DanpheMood.AWAKE -> 0.10f + 0.22f * facing
+                DanpheMood.STARING -> 0.22f
             }
             val down = 0.55f * watching
-            return RoosterPose(
+            return DanphePose(
                 yaw = yaw,
                 // Between them the body and the head end up looking straight out.
-                headYaw = (RoosterPose.REST_HEAD_YAW + glance * loose) * (1f - facing) +
+                headYaw = (DanphePose.REST_HEAD_YAW + glance * loose) * (1f - facing) +
                     (-1.50f - yaw) * facing,
                 headRoll = cock * loose,
-                headPitch = -0.38f * watching - (if (mood == RoosterMood.DOZING) 0.22f else 0f),
-                stretch = neck - (if (mood == RoosterMood.DOZING) 0.10f else 0f),
+                headPitch = -0.38f * watching - (if (mood == DanpheMood.DOZING) 0.22f else 0f),
+                stretch = neck - (if (mood == DanpheMood.DOZING) 0.10f else 0f),
                 blink = max(lids, blink),
                 gazeNearUp = eyeA * loose - down,
                 // Facing the viewer, the eyes turn in until they agree, more or less.
@@ -350,11 +350,11 @@ class RoosterMotion {
                 0.32f * smooth((cover - 0.90f) / 0.10f)
 
         // Function that gives the way the body is turned for how far the page has gone.
-        internal fun yawFor(travel: Float, mood: RoosterMood): Float =
-            if (mood == RoosterMood.STARING) {
+        internal fun yawFor(travel: Float, mood: DanpheMood): Float =
+            if (mood == DanpheMood.STARING) {
                 -0.95f
             } else {
-                RoosterPose.REST_YAW - 0.70f * smooth((travel - 0.30f) / 0.8f)
+                DanphePose.REST_YAW - 0.70f * smooth((travel - 0.30f) / 0.8f)
             }
 
         // Function that gives how far the lids are shut, a quick blink now and then.

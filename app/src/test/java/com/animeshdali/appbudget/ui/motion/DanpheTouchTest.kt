@@ -44,7 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xhdpi")
-class RoosterTouchTest {
+class DanpheTouchTest {
 
     private val compose = createComposeRule()
 
@@ -57,27 +57,27 @@ class RoosterTouchTest {
         }
     }).around(compose)
 
-    private lateinit var scene: RoosterScene
+    private lateinit var scene: DanpheScene
     private val list = LazyListState()
 
     // Where the parts were drawn on the stage, in pixels.
-    private val head get() = Offset(scene.rooster.headAtX, scene.rooster.headAtY)
-    private val neck get() = head + Offset(0f, 0.45f * scene.rooster.unit)
+    private val head get() = Offset(scene.danphe.headAtX, scene.danphe.headAtY)
+    private val neck get() = head + Offset(0f, 0.45f * scene.danphe.unit)
 
     @Before
     fun setUp() {
         val app = RuntimeEnvironment.getApplication()
-        scene = RoosterScene(app, Speaker(app).apply { on = false })
+        scene = DanpheScene(app, Speaker(app).apply { on = false })
         // Drawn once by hand, so that every part has a place.
         scene.width = 822f
         scene.height = 1_600f
-        val pose = RoosterPose(headRoll = 0f, headYaw = -0.3f)
-        scene.draw(Canvas(Bitmap.createBitmap(822, 1_600, Bitmap.Config.ARGB_8888)), pose, RoosterStage(822f, 1_600f, 464f, 464f, 0f))
+        val pose = DanphePose(headRoll = 0f, headYaw = -0.3f)
+        scene.draw(Canvas(Bitmap.createBitmap(822, 1_600, Bitmap.Config.ARGB_8888)), pose, DanpheStage(822f, 1_600f, 464f, 464f, 0f))
         compose.setContent {
             LazyColumn(Modifier.fillMaxSize(), state = list) {
                 item {
                     Spacer(
-                        Modifier.fillMaxWidth().height(232.dp).testTag("stage").roosterTouch(scene) { Offset.Zero },
+                        Modifier.fillMaxWidth().height(232.dp).testTag("stage").danpheTouch(scene) { Offset.Zero },
                     )
                 }
                 items(40) { Spacer(Modifier.fillMaxWidth().height(100.dp)) }
@@ -90,7 +90,7 @@ class RoosterTouchTest {
     @Test
     fun `a tap finds the part under it`() {
         compose.onNodeWithTag("stage").performTouchInput { down(neck); up() }
-        compose.runOnIdle { assertEquals(RoosterPart.NECK, scene.lastTapped) }
+        compose.runOnIdle { assertEquals(DanphePart.NECK, scene.lastTapped) }
     }
 
     @Test
@@ -161,14 +161,14 @@ class RoosterTouchTest {
     @Test
     fun `standing still, no amount of tapping makes it sulk`() {
         scene.still = true
-        repeat(30) { scene.tap(RoosterPart.BODY) }
+        repeat(30) { scene.tap(DanphePart.BODY) }
         assertFalse(scene.motion.sulking)
     }
 
     @Test
     fun `a phone held nearly level is level`() {
-        assertEquals(0f, RoosterBalance.leanOf(0.3f), 0f)
-        assertEquals(0.5f, RoosterBalance.leanOf(4.905f), 1e-3f)
-        assertEquals(-1f, RoosterBalance.leanOf(-30f), 0f)
+        assertEquals(0f, DanpheBalance.leanOf(0.3f), 0f)
+        assertEquals(0.5f, DanpheBalance.leanOf(4.905f), 1e-3f)
+        assertEquals(-1f, DanpheBalance.leanOf(-30f), 0f)
     }
 }

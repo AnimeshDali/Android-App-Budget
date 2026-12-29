@@ -1,14 +1,14 @@
-// The rooster in a window that is not drawn by Compose, moving and answering to touch just as
+// The danphe in a window that is not drawn by Compose, moving and answering to touch just as
 // it does on the app's own page.
 // Input  is the bird's mood, and whether it may make a noise.
 // Output is a view.
 //
-// The bird itself is the same RoosterScene the page uses. This file only gives it a beat to
+// The bird itself is the same DanpheScene the page uses. This file only gives it a beat to
 // move to, and turns a plain view's touches into what it feels. There is no page to scroll
 // here, so a finger moving up and down is simply watched.
 //
 // Usage: from BlockOverlay.kt
-//   RoosterView(context, RoosterMood.STARING, sounds = true)
+//   DanpheView(context, DanpheMood.STARING, sounds = true)
 package com.animeshdali.appbudget.ui.motion
 
 import android.annotation.SuppressLint
@@ -23,21 +23,21 @@ import com.animeshdali.appbudget.ui.sound.Speaker
 import kotlin.math.abs
 
 @SuppressLint("ViewConstructor")   // It is only ever made in code, never from a layout file.
-internal class RoosterView(
+internal class DanpheView(
     context: Context,
-    private val mood: RoosterMood,
+    private val mood: DanpheMood,
     sounds: Boolean,
 ) : View(context) {
 
     private val speaker = Speaker(context).apply { on = sounds }
-    internal val scene = RoosterScene(context, speaker)
-    private var pose: RoosterPose? = null
+    internal val scene = DanpheScene(context, speaker)
+    private var pose: DanphePose? = null
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val slack = SLACK.value * resources.displayMetrics.density
     private var downX = 0f
     private var downY = 0f
-    private var part: RoosterPart? = null
+    private var part: DanphePart? = null
     private var dragging = false
     private var stroking = false
 
@@ -67,7 +67,7 @@ internal class RoosterView(
     }
 
     // The whole view is the bird's stage, with no page to come up over it.
-    private fun stage() = RoosterStage(width.toFloat(), height.toFloat(), height.toFloat(), height.toFloat(), 0f)
+    private fun stage() = DanpheStage(width.toFloat(), height.toFloat(), height.toFloat(), height.toFloat(), 0f)
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
@@ -103,7 +103,7 @@ internal class RoosterView(
         if (width == 0 || height == 0) return
         scene.width = width.toFloat()
         scene.height = height.toFloat()
-        scene.draw(canvas, pose ?: RoosterMotion.still(0f, 0f, mood), stage())
+        scene.draw(canvas, pose ?: DanpheMotion.still(0f, 0f, mood), stage())
     }
 
     @SuppressLint("ClickableViewAccessibility")   // Touching it is a joke and not a control.

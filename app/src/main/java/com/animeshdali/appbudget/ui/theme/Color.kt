@@ -1,6 +1,6 @@
-// The palette, read off a watercolour of a rooster on a pole.
+// The palette: cool slate and chalk, with the warm colours of a danphe's neck and tail.
 // Input  is nothing; these are the fixed values the app is drawn from.
-// Output is a set of colours used by Theme.kt and by the rooster in the backdrop.
+// Output is a set of colours used by Theme.kt and by the danphe in the backdrop.
 // Nothing outside the theme names a colour. Screens read MaterialTheme.colorScheme, so a
 // value changed here changes everywhere, and no screen can drift from the palette.
 //
@@ -10,8 +10,8 @@ package com.animeshdali.appbudget.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// The neutral ramp, cool rather than warm, because the painting's ground is the blue-grey
-// of cold-press paper and its shadows are slate. Saturation is kept very low: no step
+// The neutral ramp, cool rather than warm, like the high places a
+// danphe lives in. Saturation is kept very low: no step
 // reads as a colour of its own.
 internal val Slate0 = Color(0xFF090D10)   // below the page, the deepest step
 internal val Slate1 = Color(0xFF0E1418)   // the page itself
@@ -25,7 +25,7 @@ internal val Chalk = Color(0xFFEEF3F6)    // primary
 internal val Mist = Color(0xFF9DAFBA)     // secondary, and every icon
 internal val MistDim = Color(0xFF8597A3)  // muted, for outlines only
 
-// The one accent, taken from the bird's own body: the warm ochre of its neck and chest.
+// The one accent, taken from the bird: the warm gold of its neck.
 // Used for the primary action, the selection, and the single figure that matters.
 internal val Ochre = Color(0xFFD9A03C)
 internal val OchreDim = Color(0xFF7A5A1C)   // the accent's quiet container
@@ -38,12 +38,12 @@ internal val ButtonOrangeLip = Color(0xFF9C4F16)
 internal val ButtonTeal = Color(0xFF2A6076)
 internal val ButtonTealLip = Color(0xFF163848)
 
-// Error, taken from the bird's comb and toned down to sit inside the palette.
-internal val Comb = Color(0xFFF0907F)
-internal val OnComb = Color(0xFF1A0705)
+// Error, the red of the bird's neck, toned to sit inside the palette.
+internal val Nape = Color(0xFFF0907F)
+internal val OnNape = Color(0xFF1A0705)
 
 // The same palette read the other way up, for anyone running their phone in light mode:
-// the paper the painting is on rather than the slate of its shadows. The accent darkens so
+// pale paper rather than slate. The accent darkens so
 // that white on it still clears 4.5:1.
 internal val Paper0 = Color(0xFFFFFFFF)
 internal val Paper1 = Color(0xFFFAFCFD)
@@ -58,22 +58,31 @@ internal val SlateTextMuted = Color(0xFF5E6D77)  // for outlines only
 
 internal val OchreDeep = Color(0xFF6B460A)
 internal val OchrePale = Color(0xFFF7E8C8)
-internal val CombDeep = Color(0xFF8A2419)
+internal val NapeDeep = Color(0xFF8A2419)
 
 // ---------------------------------------------------------------------------------------
 // The bird
 // ---------------------------------------------------------------------------------------
 // These draw a picture and never a state. They are the same in both themes, because paint
 // does not change colour when the paper does.
-internal val FeatherDeep = Color(0xFF2F6B82)
-internal val FeatherMid = Color(0xFF4E7F8E)
-internal val FeatherPale = Color(0xFF7FA8B4)
-internal val FeatherMint = Color(0xFF6FB3A2)
-internal val BodyWarm = Color(0xFFF0CB5E)
-internal val BodyShade = Color(0xFFDDA03C)
-internal val CombRed = Color(0xFFC8372C)
-internal val PoleTan = Color(0xFFBE9A6E)
-internal val TwineBrown = Color(0xFF80603F)
+internal val BirdVelvet = Color(0xFF2B3354)
+internal val BirdGreen = Color(0xFF1F9A63)
+internal val BirdRed = Color(0xFFD0402B)
+internal val BirdOrange = Color(0xFFEE8A2C)
+internal val BirdYellow = Color(0xFFC9CF45)
+internal val BirdTeal = Color(0xFF1FA796)
+internal val BirdBlue = Color(0xFF2F74DE)
+internal val BirdViolet = Color(0xFF6B45CC)
+internal val BirdMagenta = Color(0xFFA443BE)
+internal val BirdFlight = Color(0xFF35406A)
+internal val BirdCopper = Color(0xFFCB6B33)
+internal val BirdCopperPale = Color(0xFFE39257)
+internal val BirdSkin = Color(0xFF4FB4E0)
+internal val BirdHorn = Color(0xFF9C9284)
+internal val BirdLeg = Color(0xFFA0917C)
+internal val PostBark = Color(0xFF8D7760)
+internal val PostMoss = Color(0xFF84994A)
 internal val EyeWhite = Color(0xFFF6F8F8)
+internal val EyeIris = Color(0xFF8A4B22)
 internal val EyeDark = Color(0xFF151A1E)
-internal val BirdInk = Color(0xFF10161A)
+internal val BirdInk = Color(0xFF0B0F14)

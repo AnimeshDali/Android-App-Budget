@@ -23,8 +23,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.animeshdali.appbudget.R
 import com.animeshdali.appbudget.data.Prefs
-import com.animeshdali.appbudget.ui.motion.RoosterMood
-import com.animeshdali.appbudget.ui.motion.RoosterView
+import com.animeshdali.appbudget.ui.motion.DanpheMood
+import com.animeshdali.appbudget.ui.motion.DanpheView
 
 class BlockOverlay(private val context: Context) {
 
@@ -168,7 +168,7 @@ class BlockOverlay(private val context: Context) {
         // The bird from the app's own screen, looking straight at whoever opened this. It can be
         // touched here as it can there.
         val screen = context.resources.displayMetrics.heightPixels
-        val bird = RoosterView(context, RoosterMood.STARING, sounds = Prefs(context).soundsOn())
+        val bird = DanpheView(context, DanpheMood.STARING, sounds = Prefs(context).soundsOn())
         root.addView(
             bird,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, minOf(dp(260), screen * 3 / 10)),

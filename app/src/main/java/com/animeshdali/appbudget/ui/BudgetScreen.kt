@@ -89,11 +89,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.animeshdali.appbudget.R
 import com.animeshdali.appbudget.data.Prefs
-import com.animeshdali.appbudget.ui.motion.RoosterBackdrop
-import com.animeshdali.appbudget.ui.motion.RoosterMood
-import com.animeshdali.appbudget.ui.motion.RoosterStage
-import com.animeshdali.appbudget.ui.motion.rememberRoosterScene
-import com.animeshdali.appbudget.ui.motion.roosterTouch
+import com.animeshdali.appbudget.ui.motion.DanpheBackdrop
+import com.animeshdali.appbudget.ui.motion.DanpheMood
+import com.animeshdali.appbudget.ui.motion.DanpheStage
+import com.animeshdali.appbudget.ui.motion.rememberDanpheScene
+import com.animeshdali.appbudget.ui.motion.danpheTouch
 import com.animeshdali.appbudget.ui.sound.LocalSpeaker
 import com.animeshdali.appbudget.ui.sound.Noise
 import com.animeshdali.appbudget.ui.sound.rememberSpeaker
@@ -187,7 +187,7 @@ fun BudgetScreen(
 
     var sounds by remember { mutableStateOf(prefs.soundsOn()) }
     val speaker = rememberSpeaker(on = sounds)
-    val bird = rememberRoosterScene(speaker)
+    val bird = rememberDanpheScene(speaker)
     val view = LocalView.current
 
     val apps = remember { InstalledApps.list(context) }
@@ -365,11 +365,11 @@ fun BudgetScreen(
                 ) {
                     // The one moving thing on the screen. It stands above the page, watches the page
                     // come up over it, and ends up behind it.
-                    RoosterBackdrop(
+                    DanpheBackdrop(
                         scene = bird,
                         stage = { width, height ->
                             val edge = pageEdge(listState.layoutInfo, restingEdge)
-                            RoosterStage(
+                            DanpheStage(
                                 width = width,
                                 height = height,
                                 stageHeight = restingEdge,
@@ -402,7 +402,7 @@ fun BudgetScreen(
                                     // Touching it is a joke and not a control, so it is not announced
                                     // to a screen reader. This element sits inside the page's margins
                                     // and moves with it, so say where that puts it on the canvas.
-                                    .roosterTouch(bird) {
+                                    .danpheTouch(bird) {
                                         val info = listState.layoutInfo
                                         val top = info.visibleItemsInfo.firstOrNull { it.index == 0 }?.offset ?: 0
                                         Offset(margin, (top - info.viewportStartOffset).toFloat())
@@ -1140,12 +1140,12 @@ private fun pageEdge(info: LazyListLayoutInfo, resting: Float): Float {
 
 // Function that decides what the bird makes of the budget. It never says anything the page
 // does not also say in words.
-private fun moodFor(status: BudgetStatus?, running: Boolean): RoosterMood {
-    if (status == null || !running || !status.insideWindow) return RoosterMood.DOZING
+private fun moodFor(status: BudgetStatus?, running: Boolean): DanpheMood {
+    if (status == null || !running || !status.insideWindow) return DanpheMood.DOZING
     val daily = status.decision.dailyRemainingMillis
     val weekly = status.decision.weeklyRemainingMillis
     val spent = (daily != null && daily <= 0L) || (weekly != null && weekly <= 0L)
-    return if (spent) RoosterMood.STARING else RoosterMood.AWAKE
+    return if (spent) DanpheMood.STARING else DanpheMood.AWAKE
 }
 
 // Function that reads the app's own version number from the phone.

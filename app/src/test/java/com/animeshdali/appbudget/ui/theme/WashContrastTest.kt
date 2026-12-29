@@ -1,15 +1,15 @@
 // Checks that text stays readable, with and without the bird painted behind it.
-// Input  is the palette in Color.kt and the wash strength in RoosterStage.
+// Input  is the palette in Color.kt and the wash strength in DanpheStage.
 // Output is a failure naming the pair that fell below 4.5:1 and what it measured.
 //
-// Behind the page, the bird is drawn at RoosterStage.WASH. Rather than check each of its
+// Behind the page, the bird is drawn at DanpheStage.WASH. Rather than check each of its
 // paints and every shade the light makes of them, this checks the two colours that no paint
 // can go beyond, pure white behind light text and pure black behind dark text.
 package com.animeshdali.appbudget.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import com.animeshdali.appbudget.ui.motion.RoosterStage
+import com.animeshdali.appbudget.ui.motion.DanpheStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -29,7 +29,7 @@ class WashContrastTest {
     }
 
     private fun washed(page: Color, paint: Color): Color {
-        val a = RoosterStage.WASH
+        val a = DanpheStage.WASH
         return Color(
             page.red + (paint.red - page.red) * a,
             page.green + (paint.green - page.green) * a,
@@ -37,9 +37,9 @@ class WashContrastTest {
         )
     }
 
-    private val darkText = mapOf("Chalk" to Chalk, "Mist" to Mist, "Ochre" to Ochre, "Comb" to Comb)
+    private val darkText = mapOf("Chalk" to Chalk, "Mist" to Mist, "Ochre" to Ochre, "Nape" to Nape)
     private val lightText = mapOf(
-        "SlateText" to SlateText, "SlateTextDim" to SlateTextDim, "OchreDeep" to OchreDeep, "CombDeep" to CombDeep,
+        "SlateText" to SlateText, "SlateTextDim" to SlateTextDim, "OchreDeep" to OchreDeep, "NapeDeep" to NapeDeep,
     )
 
     private fun check(text: Map<String, Color>, behind: Color, where: String) {
@@ -82,9 +82,9 @@ class WashContrastTest {
     @Test
     fun `text is readable on the accent`() {
         assertTrue(ratio(OnOchre, Ochre) >= 4.5)
-        assertTrue(ratio(OnComb, Comb) >= 4.5)
+        assertTrue(ratio(OnNape, Nape) >= 4.5)
         assertTrue(ratio(Paper0, OchreDeep) >= 4.5)
-        assertTrue(ratio(Paper0, CombDeep) >= 4.5)
+        assertTrue(ratio(Paper0, NapeDeep) >= 4.5)
         assertTrue(ratio(Chalk, OchreDim) >= 4.5)
         assertTrue(ratio(OchreDeep, OchrePale) >= 4.5)
     }

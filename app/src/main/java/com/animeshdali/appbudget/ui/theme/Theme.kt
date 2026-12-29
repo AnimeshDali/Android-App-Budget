@@ -47,8 +47,8 @@ private val DarkScheme = darkColorScheme(
     outline = MistDim,
     outlineVariant = Slate5,
 
-    error = Comb,
-    onError = OnComb,
+    error = Nape,
+    onError = OnNape,
 )
 
 // The light scheme, so the app is not broken for anyone whose phone runs light.
@@ -83,7 +83,7 @@ private val LightScheme = lightColorScheme(
     outline = SlateTextMuted,
     outlineVariant = Paper5,
 
-    error = CombDeep,
+    error = NapeDeep,
     onError = Paper0,
 )
 

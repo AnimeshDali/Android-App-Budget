@@ -19,7 +19,7 @@ blocking panel over them once the budget is spent.
   limits can be made stricter but never looser, apps can be added to the list but not taken
   off, the window can widen but not narrow, and the lock cannot be cut short.
 
-- **A rooster.** It watches your finger, minds being poked in the eye, likes having its
+- **A danphe.** The Himalayan monal, in 3D. It watches your finger, minds being poked in the eye, likes having its
   neck stroked, and will turn its back on you if you keep at it. Sounds can be switched
   off.
 

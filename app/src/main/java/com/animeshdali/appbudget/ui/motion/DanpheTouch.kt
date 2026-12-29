@@ -1,6 +1,6 @@
-// Connects the rooster to the finger and to the way the phone is held.
+// Connects the danphe to the finger and to the way the phone is held.
 // Input  is touches on the bird's stage, and the phone's gravity sensor.
-// Output is what the bird feels, handed to its RoosterScene.
+// Output is what the bird feels, handed to its DanpheScene.
 //
 // Up and down belongs to the page. A finger that moves up or down scrolls, as it does
 // anywhere else, and the bird only watches it go by. The bird gets three things:
@@ -9,8 +9,8 @@
 //   a finger rested on the head, neck or body, which strokes it from then on.
 //
 // Usage: from Compose
-//   val scene = rememberRoosterScene(speaker)
-//   Modifier.roosterTouch(scene, origin = { Offset(x, y) })
+//   val scene = rememberDanpheScene(speaker)
+//   Modifier.danpheTouch(scene, origin = { Offset(x, y) })
 package com.animeshdali.appbudget.ui.motion
 
 import android.content.Context
@@ -36,14 +36,14 @@ internal const val REST_MILLIS = 260L
 internal val SLACK = 14.dp
 
 // The parts that can be stroked. Nothing with an eye in it.
-internal val SOFT = setOf(RoosterPart.HEAD, RoosterPart.NECK, RoosterPart.BODY, RoosterPart.COMB)
+internal val SOFT = setOf(DanphePart.HEAD, DanphePart.NECK, DanphePart.BODY, DanphePart.CREST)
 
 // Function that lets the bird feel a finger on whatever this is applied to.
 // Variables:
 // scene is the bird.
 // origin is where this element's top left corner is on the bird's canvas. It is asked for at
 //   each touch, because the page moves over the bird.
-internal fun Modifier.roosterTouch(scene: RoosterScene, origin: () -> Offset): Modifier =
+internal fun Modifier.danpheTouch(scene: DanpheScene, origin: () -> Offset): Modifier =
     pointerInput(scene) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -111,7 +111,7 @@ internal fun Modifier.roosterTouch(scene: RoosterScene, origin: () -> Offset): M
 // Variables:
 // context finds the sensor.
 // onLean is called with 0 for upright, towards 1 tipped left and towards -1 tipped right.
-internal class RoosterBalance(context: Context, private val onLean: (Float) -> Unit) : SensorEventListener {
+internal class DanpheBalance(context: Context, private val onLean: (Float) -> Unit) : SensorEventListener {
 
     private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val sensor = sensors.getDefaultSensor(Sensor.TYPE_GRAVITY)

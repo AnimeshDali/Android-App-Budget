@@ -1,6 +1,6 @@
 // Draws the bird, the whole settings screen and the blocking panel's bird to PNG files.
 // Input  is fabricated: a page of plain lines, and settings stored by the test.
-// Output is build/outputs/roborazzi/rooster-*.png and screen-*.png when the build is run
+// Output is build/outputs/roborazzi/danphe-*.png and screen-*.png when the build is run
 //        with -Proborazzi.test.record=true.
 //
 // Animations are switched off first, the way a person would switch them off, so the bird
@@ -46,7 +46,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xhdpi")
-class RoosterScreenshotTest {
+class DanpheScreenshotTest {
 
     private val context get() = RuntimeEnvironment.getApplication()
 
@@ -56,18 +56,18 @@ class RoosterScreenshotTest {
     }
 
     // Function that draws the bird with a page of lines scrolled some way over it.
-    private fun shoot(name: String, dark: Boolean, scrolledDp: Int, mood: RoosterMood) {
-        captureRoboImage("build/outputs/roborazzi/rooster-$name.png") {
+    private fun shoot(name: String, dark: Boolean, scrolledDp: Int, mood: DanpheMood) {
+        captureRoboImage("build/outputs/roborazzi/danphe-$name.png") {
             AppBudgetTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     val density = LocalDensity.current.density
                     Box(Modifier.fillMaxSize()) {
-                        RoosterBackdrop(
-                            scene = rememberRoosterScene(rememberSpeaker(on = false)),
+                        DanpheBackdrop(
+                            scene = rememberDanpheScene(rememberSpeaker(on = false)),
                             stage = { w, h ->
                                 val s = 232 * density
                                 val gone = scrolledDp * density
-                                RoosterStage(w, h, s, maxOf(0f, s - gone), gone)
+                                DanpheStage(w, h, s, maxOf(0f, s - gone), gone)
                             },
                             mood = mood,
                             modifier = Modifier.matchParentSize(),
@@ -91,30 +91,30 @@ class RoosterScreenshotTest {
     }
 
     @Test
-    fun `on its stage, dark`() = shoot("rest-dark", true, 0, RoosterMood.AWAKE)
+    fun `on its stage, dark`() = shoot("rest-dark", true, 0, DanpheMood.AWAKE)
 
     @Test
-    fun `on its stage, light`() = shoot("rest-light", false, 0, RoosterMood.AWAKE)
+    fun `on its stage, light`() = shoot("rest-light", false, 0, DanpheMood.AWAKE)
 
     @Test
-    fun `watching the page come up`() = shoot("craning-dark", true, 80, RoosterMood.AWAKE)
+    fun `watching the page come up`() = shoot("craning-dark", true, 80, DanpheMood.AWAKE)
 
     @Test
-    fun `behind the page, dark`() = shoot("behind-dark", true, 1_100, RoosterMood.AWAKE)
+    fun `behind the page, dark`() = shoot("behind-dark", true, 1_100, DanpheMood.AWAKE)
 
     @Test
-    fun `behind the page, light`() = shoot("behind-light", false, 1_100, RoosterMood.AWAKE)
+    fun `behind the page, light`() = shoot("behind-light", false, 1_100, DanpheMood.AWAKE)
 
     @Test
-    fun `dozing`() = shoot("dozing-dark", true, 0, RoosterMood.DOZING)
+    fun `dozing`() = shoot("dozing-dark", true, 0, DanpheMood.DOZING)
 
     @Test
     fun `the bird on the blocking panel`() {
-        captureRoboImage("build/outputs/roborazzi/rooster-panel.png") {
+        captureRoboImage("build/outputs/roborazzi/danphe-panel.png") {
             AppBudgetTheme(darkTheme = true) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     AndroidView(
-                        factory = { RoosterView(it, RoosterMood.STARING, sounds = false) },
+                        factory = { DanpheView(it, DanpheMood.STARING, sounds = false) },
                         modifier = Modifier.fillMaxWidth().height(260.dp),
                     )
                 }

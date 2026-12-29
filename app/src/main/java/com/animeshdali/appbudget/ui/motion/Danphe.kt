@@ -1,4 +1,4 @@
-// Builds the rooster on its pole as a list of coloured triangles, ready to be drawn.
+// Builds a danphe, the Himalayan monal, on its post as a list of coloured triangles, ready to be drawn.
 // Input  is a pose, a set of paints and a frame to fit it to.
 // Output is two arrays, corner positions and corner colours, in back to front order.
 //
@@ -13,10 +13,10 @@
 // Axes: x is right, y is up, z is towards the viewer. The bird faces along x before it is
 // turned. The top of the pole is at y = -0.42 and the crown of the head is near y = 1.3.
 //
-// Usage: called from RoosterBackdrop.kt
-//   val rooster = Rooster(paint)
-//   rooster.build(pose, frame)
-//   canvas.drawVertices(..., rooster.corners, ..., rooster.colours, ...)
+// Usage: called from DanpheBackdrop.kt
+//   val danphe = Danphe(paint)
+//   danphe.build(pose, frame)
+//   canvas.drawVertices(..., danphe.corners, ..., danphe.colours, ...)
 package com.animeshdali.appbudget.ui.motion
 
 import kotlin.math.PI
@@ -27,7 +27,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 // How the bird is standing at one moment. Angles are in radians.
-data class RoosterPose(
+data class DanphePose(
     val yaw: Float = REST_YAW,             // which way the body is turned
     val headYaw: Float = REST_HEAD_YAW,    // which way the head is turned, on top of the body
     val headRoll: Float = REST_HEAD_ROLL,  // how far the head is cocked to one side
@@ -55,20 +55,29 @@ data class RoosterPose(
 }
 
 // The parts of the bird that can be told apart by touch.
-enum class RoosterPart { NEAR_EYE, FAR_EYE, BEAK, COMB, HEAD, NECK, BODY, TAIL }
+enum class DanphePart { NEAR_EYE, FAR_EYE, BEAK, CREST, HEAD, NECK, BODY, TAIL }
 
 // The colours, as ARGB values, so this file needs nothing from Compose.
-data class RoosterPaint(
-    val featherDeep: Int,
-    val featherMid: Int,
-    val featherPale: Int,
-    val featherMint: Int,
-    val body: Int,
-    val bodyShade: Int,
-    val comb: Int,
-    val pole: Int,
-    val twine: Int,
+data class DanphePaint(
+    val velvet: Int,        // the breast and belly, nearly black
+    val green: Int,         // the head and the crest
+    val red: Int,           // down the back of the neck: red, then orange, then yellow, then teal
+    val orange: Int,
+    val yellow: Int,
+    val teal: Int,
+    val blue: Int,          // the wing, from its lower edge up
+    val violet: Int,
+    val magenta: Int,
+    val flight: Int,        // the long wing feathers
+    val copper: Int,        // the tail
+    val copperPale: Int,
+    val skin: Int,          // the bare blue round the eye
+    val horn: Int,          // the beak
+    val leg: Int,
+    val bark: Int,
+    val moss: Int,
     val eyeWhite: Int,
+    val iris: Int,
     val eyeDark: Int,
     val ink: Int,
 )
@@ -76,7 +85,7 @@ data class RoosterPaint(
 // Where the bird goes on the canvas.
 // centreX and poleTopY are the pixel the top of the pole sits at.
 // unit is how many pixels one unit of the model covers.
-data class RoosterFrame(val centreX: Float, val poleTopY: Float, val unit: Float)
+data class DanpheFrame(val centreX: Float, val poleTopY: Float, val unit: Float)
 
 // Sine and cosine read from a table, with a straight line between its entries. A frame asks
 // for several thousand of them, and this is most of what makes one cheap. The table is fine
@@ -93,7 +102,7 @@ internal fun sin(angle: Float): Float {
 
 internal fun cos(angle: Float): Float = sin(angle + 1.5707964f)
 
-class Rooster(private val paint: RoosterPaint) {
+class Danphe(private val paint: DanphePaint) {
 
     // The finished picture: six numbers and three colours for each triangle.
     val corners = FloatArray(MAX_TRIANGLES * 6)
@@ -101,8 +110,8 @@ class Rooster(private val paint: RoosterPaint) {
     var triangles = 0
         private set
 
-    private var pose = RoosterPose()
-    private var frame = RoosterFrame(0f, 0f, 1f)
+    private var pose = DanphePose()
+    private var frame = DanpheFrame(0f, 0f, 1f)
 
     // Working space for one surface, reused so that drawing a frame allocates nothing big.
     private val px = FloatArray(MAX_GRID)
@@ -135,22 +144,22 @@ class Rooster(private val paint: RoosterPaint) {
     // Variables:
     // nextPose is how the bird is standing.
     // nextFrame is where it goes on the canvas.
-    fun build(nextPose: RoosterPose, nextFrame: RoosterFrame) {
+    fun build(nextPose: DanphePose, nextFrame: DanpheFrame) {
         pose = nextPose
         frame = nextFrame
         triangles = 0
         aimHead()
         markSpots()
 
-        // Step 1: the pole, its twine, and the feet gripping it. Always behind the bird.
+        // Step 1: the post, its creeper, and the feet gripping it. Always behind the bird.
         pole()
-        twine()
+        creeper()
         feet()
 
         // Step 2: the parts that change places as the body turns, farthest first.
         val nearSide = if (cos(pose.yaw) >= 0f) 1f else -1f
-        bodyPoint(-0.95f, 0.30f, 0f)
-        val tailInFront = wz > 0.30f
+        bodyPoint(-0.80f, -0.30f, 0f)
+        val tailInFront = wz > 0.20f
         wing(-nearSide)
         if (!tailInFront) tail()
         body()
@@ -181,14 +190,14 @@ class Rooster(private val paint: RoosterPaint) {
         for (i in SPOTS.indices) {
             val s = SPOTS[i]
             when (s.part) {
-                RoosterPart.NEAR_EYE -> headPoint(s.x, s.y, s.z * nearSide)
-                RoosterPart.FAR_EYE -> headPoint(s.x, s.y, -s.z * nearSide)
-                RoosterPart.BEAK, RoosterPart.COMB, RoosterPart.HEAD -> headPoint(s.x, s.y, s.z)
+                DanphePart.NEAR_EYE -> headPoint(s.x, s.y, s.z * nearSide)
+                DanphePart.FAR_EYE -> headPoint(s.x, s.y, -s.z * nearSide)
+                DanphePart.BEAK, DanphePart.CREST, DanphePart.HEAD -> headPoint(s.x, s.y, s.z)
                 else -> bodyPoint(s.x, s.y, s.z)
             }
             spotX[i] = screenX(wx, wz)
             spotY[i] = screenY(wy, wz)
-            if (s.part == RoosterPart.HEAD) {
+            if (s.part == DanphePart.HEAD) {
                 headAtX = spotX[i]
                 headAtY = spotY[i]
             }
@@ -200,10 +209,10 @@ class Rooster(private val paint: RoosterPaint) {
     // x and y are the point on the canvas.
     // slack is how far outside a part, in pixels, still counts, since a finger is wide.
     // Returns the part, or null when the point is not on the bird.
-    fun partAt(x: Float, y: Float, slack: Float): RoosterPart? {
+    fun partAt(x: Float, y: Float, slack: Float): DanphePart? {
         // Step 1: the first part the point is squarely on. Small parts come first, so an
         // eye is an eye and not merely the head.
-        var nearest: RoosterPart? = null
+        var nearest: DanphePart? = null
         var least = slack
         for (i in SPOTS.indices) {
             val dx = x - spotX[i]
@@ -228,25 +237,27 @@ class Rooster(private val paint: RoosterPaint) {
         val cols = 22
         surface(POLE_Y.size, cols, closed = true, ink = INK, color = { r, c ->
             // The grain is a different shade for each strip, so it runs the pole's length.
-            scale(paint.pole, (0.90f + 0.16f * grain(c * 7 + 3)) * (if (r <= 1) 1.10f else 1f))
+            val bark = scale(paint.bark, 0.82f + 0.30f * grain(c * 7 + 3))
+            // Moss over the top, hanging lower on some sides than on others.
+            if (r <= 2 || (r == 3 && grain(c * 5 + 1) > 0.45f)) scale(paint.moss, 0.88f + 0.25f * grain(c + r * 9)) else bark
         }) { r, c ->
             val a = TAU * c / cols
             worldPoint(POLE_R[r] * cos(a), POLE_Y[r], POLE_R[r] * sin(a))
         }
     }
 
-    // Function that draws the twine: four turns, each a little askew.
-    private fun twine() {
-        for (turn in 0 until 4) {
-            val y = -0.80f - 0.052f * turn
-            val lean = 0.10f * (grain(turn * 13 + 5) - 0.5f)
+    // Function that draws a creeper: three turns round the post, climbing.
+    private fun creeper() {
+        for (turn in 0 until 3) {
+            val y = -0.86f - 0.17f * turn
+            val lean = 0.085f
             surface(25, 6, closed = true, ink = INK * 0.7f, color = { r, _ ->
-                scale(paint.twine, 0.88f + 0.30f * grain(r / 2 * 5 + turn))
+                scale(paint.moss, 0.70f + 0.45f * grain(r / 2 * 5 + turn))
             }) { r, c ->
                 val a = TAU * r / 24
                 val b = TAU * c / 6
-                val reach = 0.222f + 0.027f * cos(b)
-                worldPoint(reach * cos(a), y + lean * cos(a) + 0.027f * sin(b), reach * sin(a))
+                val reach = 0.216f + 0.020f * cos(b)
+                worldPoint(reach * cos(a), y + lean * cos(a) + 0.020f * sin(b), reach * sin(a))
             }
         }
     }
@@ -256,7 +267,7 @@ class Rooster(private val paint: RoosterPaint) {
         for (side in SIDES) {
             // The leg, short, coming down out of the body.
             surface(4, 8, closed = true, ink = INK, color = { r, _ ->
-                scale(paint.bodyShade, 0.92f + 0.05f * r)
+                scale(paint.leg, 0.92f + 0.05f * r)
             }) { r, c ->
                 val a = TAU * c / 8
                 val t = r / 3f
@@ -270,9 +281,9 @@ class Rooster(private val paint: RoosterPaint) {
                 val x = side * 0.104f + toe * 0.056f
                 surface(11, 7, closed = true, ink = INK, color = { r, _ ->
                     when {
-                        r >= 9 -> paint.eyeWhite                        // the claw
-                        r % 2 == 0 -> scale(paint.bodyShade, 0.90f)     // the scales
-                        else -> scale(paint.bodyShade, 1.10f)
+                        r >= 9 -> scale(paint.leg, 0.45f)               // the claw
+                        r % 2 == 0 -> scale(paint.leg, 0.88f)           // the scales
+                        else -> scale(paint.leg, 1.12f)
                     }
                 }) { r, c ->
                     // Out over the top of the pole, round the edge, and down the front.
@@ -293,23 +304,22 @@ class Rooster(private val paint: RoosterPaint) {
         }
     }
 
-    // Function that draws the body and the neck as one skin, teal below and warm above.
+    // Function that draws the body and the neck as one skin: nearly black in front and beneath,
+    // and down the back of the neck a run of colours into the violet of the back.
     private fun body() {
-        val rows = 34
-        val cols = 26
+        val rows = 36
+        val cols = 28
         surface(rows, cols, closed = true, ink = INK, color = { r, c ->
             val y = BODY_Y.at(r / (rows - 1f))
             val a = TAU * c / cols
-            // The edge between the two colours is ragged, the way the feathers lie.
-            val edge = 0.02f + 0.030f * sin(a * 5f) + 0.014f * sin(a * 8f + 1f)
-            val back = max(0f, -cos(a))
-            val warm = mix(
-                paint.body,
-                paint.bodyShade,
-                (back * 0.9f + 0.35f * grain(r * 31 + c)).coerceIn(0f, 1f),
-            )
-            val cool = mix(paint.featherDeep, paint.featherMid, 0.45f * grain(r * 17 + c * 3))
-            mix(cool, warm, ((y - edge) / 0.060f).coerceIn(0f, 1f))
+            // Where the back meets the breast. The edge is ragged, the way feathers lie.
+            val rag = 0.16f * sin(y * 34f) + 0.10f * sin(y * 61f + 2f)
+            val back = ((-cos(a) + 0.34f + rag) / 0.22f).coerceIn(0f, 1f)
+            val under = ((y + 0.02f + 0.03f * sin(a * 5f)) / 0.07f).coerceIn(0f, 1f)
+            // The head's green comes a little way down the front as well.
+            val hood = ((y - 0.82f - 0.02f * sin(a * 6f)) / 0.05f).coerceIn(0f, 1f)
+            val dark = scale(paint.velvet, 0.86f + 0.30f * grain(r * 17 + c * 3))
+            mix(mix(dark, nape(y + 0.012f * sin(a * 9f)), back * under), paint.green, hood)
         }) { r, c ->
             val t = r / (rows - 1f)
             val y = BODY_Y.at(t)
@@ -323,100 +333,164 @@ class Rooster(private val paint: RoosterPaint) {
             } else {
                 SPINE_X + (SPINE_X - BODY_BACK.at(t)) * ca
             }
-            val narrow = if (ca < 0f) 1f - 0.55f * ca * ca * backness(y) else 1f
+            val narrow = if (ca < 0f) 1f - 0.45f * ca * ca * backness(y) else 1f
             bodyPoint(x, y, BODY_SIDE.at(t) * swell * narrow * sin(a))
         }
     }
 
+    // Function that gives the colour of the back at a given height, from the violet between
+    // the wings up through teal, yellow, orange and red to the green of the head.
+    private fun nape(y: Float): Int {
+        val stops = NAPE
+        if (y <= stops[0]) return paint.violet
+        for (i in 1 until stops.size) {
+            if (y < stops[i]) return mix(napeColour(i - 1), napeColour(i), (y - stops[i - 1]) / (stops[i] - stops[i - 1]))
+        }
+        return paint.green
+    }
+
+    private fun napeColour(i: Int): Int = when (i) {
+        0 -> paint.violet
+        1 -> paint.teal
+        2 -> paint.yellow
+        3 -> paint.orange
+        4 -> paint.red
+        else -> paint.green
+    }
+
     // Function that says how much of the pointed back there is at a given height, so the
     // body narrows towards the tail and the neck stays round.
-    private fun backness(y: Float): Float = (1f - abs(y - 0.04f) / 0.30f).coerceIn(0f, 1f)
+    private fun backness(y: Float): Float = (1f - abs(y - 0.05f) / 0.32f).coerceIn(0f, 1f)
 
-    // Function that draws one wing, a spread of feathers thrown up from the shoulder. They
-    // are tucked out of sight until the bird flaps.
+    // Function that says how far out the body's side is at a point, so a wing can lie on it.
+    private fun flank(x: Float, y: Float): Float {
+        val t = HEIGHTS[((y - LOWEST) / (HIGHEST - LOWEST) * (HEIGHTS.size - 1)).toInt().coerceIn(0, HEIGHTS.size - 1)]
+        val reach = if (x >= SPINE_X) BODY_FRONT.at(t) - SPINE_X else SPINE_X - BODY_BACK.at(t)
+        val u = ((x - SPINE_X) / max(0.05f, reach)).coerceIn(-0.98f, 0.98f)
+        val narrow = if (u < 0f) 1f - 0.45f * u * u * backness(y) else 1f
+        return max(0.05f, BODY_SIDE.at(t) * narrow * sqrt(1f - u * u))
+    }
+
+    // Function that draws one wing: rows of feathers laid like tiles, the long dark ones first
+    // and the small bright ones of the shoulder last. Folded, it lies along the body. Lifted,
+    // it swings up and out from the shoulder.
     // Variables:
     // side is 1 or -1, for the two sides of the body.
     private fun wing(side: Float) {
-        if (pose.wing < 0.04f) return
         val out = pose.wing.coerceIn(0f, 1.2f)
-        for (k in 0..4) {
-            val angle = 2.75f - 1.05f * out + 0.24f * k
-            val long = (0.66f - 0.075f * k) * out.pow(0.5f)
-            val colour = when (k) {
-                0, 1 -> paint.featherDeep
-                2, 3 -> paint.featherMid
-                else -> paint.featherPale
-            }
-            for (pass in 0..1) {
-                val inked = pass == 0
-                surface(11, 3, closed = false, ink = 0f, lit = !inked, color = { _, c ->
-                    if (inked) paint.ink else scale(colour, if (c == 1) 0.84f else 1.06f)
-                }) { r, c ->
-                    val t = r / 10f
-                    val bend = angle + 0.45f * t * t
-                    val wide = 0.075f * sin(PI_F * (0.10f + 0.90f * t).pow(0.7f)).coerceAtLeast(0f) +
-                        (if (inked) INK else 0f)
-                    bodyPoint(
-                        0.10f + long * t * cos(bend) - sin(bend) * wide * (c - 1f),
-                        0.12f + long * t * sin(bend) + cos(bend) * wide * (c - 1f),
-                        side * (0.25f + 0.22f * t + 0.012f * k) + (if (c == 1) 0.02f else 0f),
-                    )
+        // The far wing is behind the body unless it is lifted.
+        val near = side * cos(pose.yaw) >= 0f
+        if (!near && out < 0.04f && abs(sin(pose.yaw)) < 0.75f) return
+        for (row in WING) {
+            for (k in 0 until row.count) {
+                val u = k / (row.count - 1f)
+                val x = row.x0 + (row.x1 - row.x0) * u
+                val y = row.y0 + (row.y1 - row.y0) * u
+                val root = when (row.paint) {
+                    0 -> paint.flight
+                    1 -> mix(paint.blue, paint.teal, u)
+                    2 -> mix(paint.violet, paint.blue, 0.35f + 0.65f * u)
+                    else -> mix(paint.magenta, paint.violet, u)
+                }
+                val tip = when (row.paint) {
+                    0 -> scale(paint.flight, 0.75f)
+                    1 -> mix(paint.teal, paint.blue, 0.25f * (1f - u))
+                    2 -> mix(paint.blue, paint.teal, 0.5f * u)
+                    else -> mix(paint.violet, paint.blue, 0.5f * u)
+                }
+                feather(
+                    x, y, row.angle + 0.10f * (u - 0.5f), 0.10f, row.length * (1f - 0.12f * u), row.width, root, tip,
+                ) { px, py, lift ->
+                    wingPoint(px, py, row.layer + lift, side, out)
                 }
             }
         }
     }
 
-    // Function that draws the tail: long plumes that rise, arch over and fall.
+    // Function that places a point of a wing.
+    // Variables:
+    // x and y are where it is with the wing folded, and lift how far it stands off the body.
+    // side is which wing, and out how far the wing is lifted.
+    private fun wingPoint(x: Float, y: Float, lift: Float, side: Float, out: Float) {
+        val dx = x - SHOULDER_X
+        val dy = y - SHOULDER_Y
+        val turn = -1.75f * out
+        val c = cos(turn)
+        val s = sin(turn)
+        val folded = flank(x, y) + lift
+        val open = 0.26f + 0.42f * sqrt(dx * dx + dy * dy) + lift
+        bodyPoint(
+            SHOULDER_X + dx * c - dy * s,
+            SHOULDER_Y + dx * s + dy * c,
+            side * (folded + (open - folded) * out.coerceAtMost(1f)),
+        )
+    }
+
+    // Function that draws the tail: a short copper fan that hangs behind, with a few teal
+    // feathers over its root. Flared, it lifts and opens.
     private fun tail() {
-        for (k in PLUMES.indices) {
-            val p = PLUMES[k]
-            val colour = when (p.colour) {
-                0 -> paint.featherDeep
-                1 -> paint.featherMid
-                2 -> paint.featherPale
-                else -> paint.featherMint
-            }
-            plume(p, k, grow = INK, colour = paint.ink, lit = false)
-            plume(p, k, grow = 0f, colour = colour, lit = true)
+        val open = pose.flare
+        for (k in 0 until TAIL_FEATHERS) {
+            // From the outsides in, so the middle ones lie on top.
+            val place = if (k % 2 == 0) k / 2 else TAIL_FEATHERS - 1 - k / 2
+            val u = place / (TAIL_FEATHERS - 1f) * 2f - 1f
+            val angle = 3.84f - 0.80f * open + u * (0.27f + 0.40f * open) + 0.04f * sin(pose.ripple - u)
+            feather(
+                -0.40f, -0.03f, angle, 0.06f, 0.76f - 0.08f * u * u, 0.078f, paint.copper,
+                if (place % 2 == 0) paint.copper else paint.copperPale,
+            ) { x, y, lift -> bodyPoint(x, y, u * (0.16f + 0.14f * open) + lift) }
+        }
+        for (k in 0..3) {
+            val u = k / 1.5f - 1f
+            feather(
+                -0.34f, 0.05f + 0.02f * k, 3.66f - 0.62f * open + 0.26f * u, 0.10f, 0.36f, 0.066f, paint.teal,
+                mix(paint.teal, paint.green, 0.6f),
+            ) { x, y, lift -> bodyPoint(x, y, 0.06f * u + 0.03f + lift) }
         }
     }
 
-    // Function that draws one plume as a creased ribbon along a falling curve.
+    // Function that draws one feather: a ribbon, creased along its quill and round at the end,
+    // with the ink laid down first a little larger.
     // Variables:
-    // p is the plume's shape.
-    // k is its place in the tail, which sets when the ripple reaches it.
-    // grow widens it, for the ink behind.
-    // colour is its paint, and lit says whether light falls on it.
-    private fun plume(p: Plume, k: Int, grow: Float, colour: Int, lit: Boolean) {
-        val open = pose.flare
-        val from = p.from - 0.42f * open * (1f - p.rank)
-        val to = p.to - 0.75f * open
-        val step = p.length * (1f + 0.14f * open) / PLUME_ROWS
-        var x = -0.50f
-        var y = 0.05f + 0.07f * (1f - p.rank)
-        surface(PLUME_ROWS + 1, 3, closed = false, ink = 0f, lit = lit, color = { r, c ->
-            // Darker along the quill and towards the root.
-            if (lit) scale(colour, (if (c == 1) 0.84f else 1.06f) * (0.84f + 0.24f * r / PLUME_ROWS)) else colour
-        }) { r, c ->
-            val t = r / PLUME_ROWS.toFloat()
-            val angle = from + (to - from) * t.pow(0.85f) +
-                0.07f * t * sin(pose.ripple - k * 0.7f - t * 2f)
-            // The middle of the ribbon moves on once per row, on its first corner.
-            if (c == 0 && r > 0) {
-                x += step * cos(angle)
-                y += step * sin(angle)
+    // x and y are where it grows from, angle the way it sets off, and bend how far it turns.
+    // length and width are its size.
+    // root and tip are its colours at each end.
+    // put places a point, given where it is and how far the crease lifts it.
+    private inline fun feather(
+        x: Float, y: Float, angle: Float, bend: Float, length: Float, width: Float, root: Int, tip: Int,
+        put: (Float, Float, Float) -> Unit,
+    ) {
+        for (pass in 0..1) {
+            val inked = pass == 0
+            surface(FEATHER_ROWS + 1, 3, closed = false, ink = 0f, lit = !inked, color = { r, c ->
+                if (inked) {
+                    paint.ink
+                } else {
+                    scale(mix(root, tip, r / FEATHER_ROWS.toFloat()), if (c == 1) 0.82f else 1.06f)
+                }
+            }) { r, c ->
+                // The rows crowd towards the tip, where the outline curves most.
+                val left = 1f - r / FEATHER_ROWS.toFloat()
+                val t = 1f - left * sqrt(left)
+                val a = angle + bend * t
+                val far = (length + (if (inked) INK else 0f)) * t
+                // Narrow at the root, widest two thirds along, and round at the end.
+                val past = max(0f, (t - 0.66f) / 0.34f)
+                val wide = width * min(1f, 0.35f + 1.3f * t) * sqrt(max(0f, 1f - past * past)) + (if (inked) INK * 0.9f else 0f)
+                val across = c - 1f
+                put(
+                    x + far * cos(a) - sin(a) * wide * across,
+                    y + far * sin(a) + cos(a) * wide * across,
+                    if (c == 1) 0.016f else 0f,
+                )
             }
-            val across = c - 1f
-            val wide = p.width * sin(PI_F * (0.06f + 0.94f * t).pow(0.62f)).coerceAtLeast(0f) + grow
-            val z = p.z * (0.4f + t) * (1f + 0.8f * open) + (if (c == 1) 0.028f else 0f)
-            bodyPoint(x - sin(angle) * wide * across, y + cos(angle) * wide * across, z)
         }
     }
 
     // Function that works out where the head is and which way it points, before any of it
     // is drawn.
     private fun aimHead() {
-        bodyPoint(SPINE_X, NECK_TOP + 0.10f, 0f)
+        bodyPoint(SPINE_X + 0.02f, NECK_TOP + 0.085f, 0f)
         headX = wx
         headY = wy
         headZ = wz
@@ -450,7 +524,7 @@ class Rooster(private val paint: RoosterPaint) {
             headDepth[i] = h[0] * headAxes[2] + h[1] * headAxes[5] + h[2] * headAxes[8]
             headOrder[i] = i
         }
-        // Step 2: farthest first. Seven parts, so a plain insertion sort is enough.
+        // Step 2: farthest first. Five parts, so a plain insertion sort is enough.
         for (i in 1 until headOrder.size) {
             val v = headOrder[i]
             var j = i - 1
@@ -464,85 +538,89 @@ class Rooster(private val paint: RoosterPaint) {
         for (i in headOrder) {
             when (i) {
                 0 -> skull()
-                1 -> comb()
+                1 -> crest()
                 2 -> beak()
                 3 -> eye(1f)
                 4 -> eye(-1f)
-                5 -> wattle(1f)
-                6 -> wattle(-1f)
             }
         }
     }
 
     private fun skull() {
-        surface(12, 16, closed = true, ink = INK, color = { r, c ->
-            // The bare red face runs round the front, the feathers start behind it.
-            val front = cos(TAU * c / 16) * sin(PI_F * (r + 0.02f) / 11.04f)
-            mix(paint.body, paint.comb, ((front - 0.28f) / 0.22f).coerceIn(0f, 1f))
+        surface(14, 18, closed = true, ink = INK, color = { r, c ->
+            val a = TAU * c / 18
+            val b = PI_F * (r + 0.02f) / 13.04f
+            val x = sin(b) * cos(a)
+            val y = cos(b)
+            val z = abs(sin(b) * sin(a))
+            // Bare blue skin round each eye, green feathers everywhere else.
+            val off = (x - 0.46f) * (x - 0.46f) + (y - 0.30f) * (y - 0.30f) + (z - 0.83f) * (z - 0.83f)
+            mix(paint.skin, scale(paint.green, 0.92f + 0.20f * grain(r * 13 + c)), ((off - 0.42f) / 0.16f).coerceIn(0f, 1f))
         }) { r, c ->
-            val b = PI_F * (r + 0.02f) / 11.04f
-            val a = TAU * c / 16
-            headPoint(0.135f * sin(b) * cos(a), 0.135f * cos(b), 0.118f * sin(b) * sin(a))
+            val b = PI_F * (r + 0.02f) / 13.04f
+            val a = TAU * c / 18
+            // Longer than it is high, and flatter on top than a ball.
+            headPoint(0.168f * sin(b) * cos(a), 0.138f * cos(b), 0.124f * sin(b) * sin(a))
         }
     }
 
-    // Function that draws the comb: a thick serrated crest laid back over the crown.
-    private fun comb() {
-        val rows = 41
-        surface(rows, 10, closed = true, ink = INK, color = { r, c ->
-            scale(paint.comb, 0.92f + 0.16f * grain(r / 4 * 11 + c))
-        }) { r, c ->
-            val t = r / (rows - 1f)
-            // Along the skull from the brow to the nape.
-            val a = 0.95f + 1.75f * t
-            // Five points, tallest in the middle, each leaning back.
-            val point = (1f - abs((t * 5f) % 1f - 0.55f) / 0.55f).coerceIn(0f, 1f)
-            val tall = (0.060f + 0.235f * sin(PI_F * (0.12f + 0.80f * t))) * (0.58f + 0.42f * point) *
-                min(1f, (1f - t) * 8f + 0.08f) * min(1f, t * 10f + 0.15f)
-            // Up one side and down the other, thick at the root and thin at the edge.
-            val round = TAU * c / 10
-            val up = 0.5f - 0.5f * cos(round)
-            headPoint(
-                cos(a) * (0.118f + tall * up) - 0.105f * up * up,
-                sin(a) * (0.118f + tall * up),
-                0.030f * sin(round) * (1f - 0.45f * up),
-            )
-        }
-    }
-
-    // Function that draws the beak, two halves that part when it squawks.
-    private fun beak() {
-        for (half in SIDES) {
-            val open = pose.beak * (if (half > 0f) 0.22f else 0.62f) * half
-            surface(7, 10, closed = true, ink = INK, color = { r, _ ->
-                scale(paint.bodyShade, if (half > 0f) 1.12f - 0.03f * r else 0.86f)
-            }) { r, c ->
-                val t = r / 6f
-                val a = TAU * c / 10
-                val fat = (1f - t).pow(0.72f) * 0.052f + 0.003f
-                val x = (if (half > 0f) 0.165f else 0.115f) * t
-                val y = -0.012f + half * 0.016f * (1f - t) + fat * 0.72f * sin(a) - 0.035f * t * t
-                headPoint(0.10f + x * cos(open), y + x * sin(open), fat * cos(a))
+    // Function that draws the crest: bare wires that rise from the crown and sweep back, each
+    // with a leaf of green at its end.
+    private fun crest() {
+        val open = pose.flare
+        for (k in 0 until CREST_WIRES) {
+            val u = k / (CREST_WIRES - 1f)
+            val from = 1.50f + 0.80f * u - 0.40f * open * (0.5f - u)
+            val long = 0.33f + 0.07f * sin(PI_F * u)
+            // They nod with the bird, the last ones latest.
+            val bend = 0.62f - 0.20f * u + 0.10f * sin(pose.ripple * 1f - k * 0.6f) + 0.9f * pose.sway
+            val z = CREST_SIDES[k] * (1f + open)
+            for (pass in 0..1) {
+                val inked = pass == 0
+                val rows = 13
+                surface(rows, 3, closed = false, ink = 0f, lit = !inked, color = { r, c ->
+                    when {
+                        inked || r < 7 -> paint.ink
+                        else -> scale(mix(paint.green, paint.teal, 0.35f * u), if (c == 1) 0.80f else 1.10f)
+                    }
+                }) { r, c ->
+                    val t = r / (rows - 1f)
+                    val a = from + bend * t
+                    // A wire for the first half, and a leaf for the rest.
+                    val leaf = max(0f, (t - 0.58f) / 0.42f)
+                    val wide = 0.006f + 0.034f * sin(PI_F * leaf.pow(1.25f)).coerceAtLeast(0f) + (if (inked) 0.007f else 0f)
+                    val far = (long + (if (inked) 0.008f else 0f)) * t
+                    headPoint(
+                        -0.035f - 0.05f * u + far * cos(a) - sin(a) * wide * (c - 1f),
+                        0.118f - 0.018f * u + far * sin(a) + cos(a) * wide * (c - 1f),
+                        z * (0.15f + 1.2f * t) + (if (c == 1) 0.008f else 0f),
+                    )
+                }
             }
         }
     }
 
-    private fun wattle(side: Float) {
-        surface(9, 10, closed = true, ink = INK, color = { r, _ ->
-            scale(paint.comb, 1.06f - 0.02f * r)
-        }) { r, c ->
-            val t = (r + 0.02f) / 8.04f
-            val a = TAU * c / 10
-            val fat = sin(PI_F * t.pow(1.35f)).coerceAtLeast(0.02f)
-            headPoint(
-                0.105f - 0.02f * t + 0.034f * fat * cos(a),
-                -0.065f - 0.165f * t,
-                side * (0.040f + 0.012f * t) + 0.024f * fat * sin(a),
-            )
+    // Function that draws the beak, two halves that part when it calls. The upper one hooks
+    // down over the lower.
+    private fun beak() {
+        for (half in SIDES) {
+            val upper = half > 0f
+            val open = pose.beak * (if (upper) 0.20f else 0.60f) * half
+            surface(9, 10, closed = true, ink = INK * 0.85f, color = { r, _ ->
+                scale(paint.horn, if (upper) 1.15f - 0.045f * r else 0.84f)
+            }) { r, c ->
+                val t = r / 8f
+                val a = TAU * c / 10
+                val fat = (1f - t).pow(0.66f) * (if (upper) 0.046f else 0.036f) + 0.003f
+                val x = (if (upper) 0.150f else 0.100f) * t
+                val hook = if (upper) -0.062f * t * t * t else 0.006f * t
+                val y = -0.022f + half * 0.014f * (1f - t) + fat * 0.80f * sin(a) + hook
+                headPoint(0.140f + x * cos(open), y + x * sin(open), fat * cos(a))
+            }
         }
     }
 
-    // Function that draws one eye: the ball, the amber ring, the pupil, then the lid.
+    // Function that draws one eye: the ball, the brown ring, the pupil, then the lid.
     // Variables:
     // side is 1 or -1, for the two sides of the head.
     private fun eye(side: Float) {
@@ -555,15 +633,15 @@ class Rooster(private val paint: RoosterPaint) {
         // The eyes stick out sideways, so each looks forwards and outwards.
         val dx = 0.80f - 0.35f * abs(across)
         val dz = side * 0.52f + across
-        cap(z, EYE_R * 1.012f, dx, up, dz, 0.44f, 4, 14, 0f, paint.eyeDark, false)
-        cap(z, EYE_R * 1.024f, dx, up, dz, 0.37f, 4, 14, 0f, paint.bodyShade, false)
-        cap(z, EYE_R * 1.036f, dx, up, dz, 0.20f, 4, 12, 0f, paint.eyeDark, false)
+        cap(z, EYE_R * 1.012f, dx, up, dz, 0.47f, 4, 14, 0f, paint.eyeDark, false)
+        cap(z, EYE_R * 1.024f, dx, up, dz, 0.40f, 4, 14, 0f, paint.iris, false)
+        cap(z, EYE_R * 1.036f, dx, up, dz, 0.21f, 4, 12, 0f, paint.eyeDark, false)
 
         // The lid sits on the ball like a cap and slides down over it.
         val shut = max(pose.blink, if (near) pose.winceNear else pose.winceFar).coerceIn(0f, 1f)
         cap(
             z, EYE_R * 1.075f, -0.42f + 0.62f * shut, 0.90f, side * 0.10f,
-            0.86f + 1.75f * shut, 9, 18, INK * 0.6f, scale(paint.comb, 0.88f), true,
+            0.86f + 1.75f * shut, 9, 18, INK * 0.6f, scale(paint.skin, 0.80f), true,
         )
     }
 
@@ -859,9 +937,13 @@ class Rooster(private val paint: RoosterPaint) {
         val k = ((d + 0.45f) / 1.25f).coerceIn(0f, 1f)
         val shade = k * k * (3f - 2f * k)
         val glint = ((d - 0.80f) / 0.20f).coerceIn(0f, 1f) * 0.22f
-        val r = tone((colour shr 16) and 255, 0.44f, shade, glint)
-        val g = tone((colour shr 8) and 255, 0.50f, shade, glint)
-        val b = tone(colour and 255, 0.64f, shade, glint)
+        // The sky shows along the edges, or a bird that is nearly black would be lost on a
+        // page that is too.
+        val edge = 1f - max(0f, z)
+        val rim = edge * edge * edge * 0.20f
+        val r = tone((colour shr 16) and 255, 0.44f, shade, glint + rim * 0.55f)
+        val g = tone((colour shr 8) and 255, 0.50f, shade, glint + rim * 0.80f)
+        val b = tone(colour and 255, 0.64f, shade, glint + rim)
         return OPAQUE or (r shl 16) or (g shl 8) or b
     }
 
@@ -894,13 +976,14 @@ class Rooster(private val paint: RoosterPaint) {
 
     // A round spot that stands for a part when it is touched. Its place is in the head's own
     // directions for the parts of the head and in the body's for the rest.
-    private class Spot(val part: RoosterPart, val x: Float, val y: Float, val z: Float, val size: Float)
+    private class Spot(val part: DanphePart, val x: Float, val y: Float, val z: Float, val size: Float)
 
-    // One tail feather. from and to are the directions it sets off and ends in, rank is its
-    // place from the top of the tail, 0, to the bottom, 1.
-    private class Plume(
-        val from: Float, val to: Float, val length: Float, val width: Float,
-        val z: Float, val colour: Int, val rank: Float,
+    // One row of a wing. count is how many feathers it has, x0, y0 to x1, y1 the line they grow
+    // from, angle the way they point, layer how far the row stands off the body, and paint which
+    // of the wing's colours it is.
+    private class WingRow(
+        val count: Int, val x0: Float, val y0: Float, val x1: Float, val y1: Float,
+        val angle: Float, val length: Float, val width: Float, val layer: Float, val paint: Int,
     )
 
     // A list of heights or reaches read as one smooth curve.
@@ -920,7 +1003,7 @@ class Rooster(private val paint: RoosterPaint) {
     companion object {
         const val POLE_TOP = -0.42f
 
-        private const val MAX_TRIANGLES = 12_000
+        private const val MAX_TRIANGLES = 14_000
         private const val MAX_GRID = 1_300
         private const val PI_F = PI.toFloat()
         private const val TAU = 6.2831855f
@@ -932,14 +1015,20 @@ class Rooster(private val paint: RoosterPaint) {
         private val SIDES = floatArrayOf(-1f, 1f)
 
         private const val SPINE_X = 0.17f
-        private const val NECK_BASE = 0.30f
-        private const val NECK_TOP = 1.00f
-        private const val HEAD_SIZE = 1.28f     // drawn large, because the head is the joke
-        private const val EYE_X = 0.062f
-        private const val EYE_Y = 0.058f
-        private const val EYE_Z = 0.112f
-        private const val EYE_R = 0.100f
-        private const val PLUME_ROWS = 18
+        private const val NECK_BASE = 0.40f
+        private const val NECK_TOP = 0.98f
+        private const val SHOULDER_X = 0.27f
+        private const val SHOULDER_Y = 0.30f
+        private const val HEAD_SIZE = 1.20f     // drawn a little large, because it is where the life is
+        private const val EYE_X = 0.070f
+        private const val EYE_Y = 0.056f
+        private const val EYE_Z = 0.106f
+        private const val EYE_R = 0.098f
+        private const val FEATHER_ROWS = 9
+        private const val TAIL_FEATHERS = 9
+        private const val CREST_WIRES = 7
+        // How far each wire leans to one side or the other, so the crest is a bunch and not a comb.
+        private val CREST_SIDES = floatArrayOf(0.05f, -0.10f, 0.12f, -0.03f, -0.13f, 0.09f, 0.00f)
 
         // The light comes from the upper left, in front.
         private const val LIGHT_X = -0.42f
@@ -948,50 +1037,62 @@ class Rooster(private val paint: RoosterPaint) {
 
         // The body from underneath to the top of the neck: how high each ring is, how far
         // it reaches forwards, how far back, and how far to each side.
-        private val BODY_Y = Curve(-0.34f, -0.31f, -0.22f, -0.09f, 0.03f, 0.13f, 0.25f, 0.39f, 0.55f, 0.72f, 0.88f, 1.02f)
-        private val BODY_FRONT = Curve(0.18f, 0.29f, 0.395f, 0.455f, 0.455f, 0.425f, 0.375f, 0.33f, 0.300f, 0.282f, 0.272f, 0.268f)
-        private val BODY_BACK = Curve(0.16f, -0.02f, -0.22f, -0.44f, -0.58f, -0.47f, -0.25f, -0.07f, 0.015f, 0.052f, 0.068f, 0.072f)
-        private val BODY_SIDE = Curve(0.012f, 0.13f, 0.235f, 0.285f, 0.290f, 0.265f, 0.228f, 0.183f, 0.144f, 0.118f, 0.104f, 0.098f)
+        private val BODY_Y = Curve(-0.34f, -0.31f, -0.22f, -0.09f, 0.05f, 0.19f, 0.33f, 0.47f, 0.61f, 0.75f, 0.88f, 1.00f)
+        private val BODY_FRONT = Curve(0.17f, 0.29f, 0.40f, 0.475f, 0.50f, 0.485f, 0.445f, 0.395f, 0.350f, 0.320f, 0.302f, 0.296f)
+        private val BODY_BACK = Curve(0.15f, -0.03f, -0.24f, -0.42f, -0.48f, -0.40f, -0.26f, -0.12f, -0.02f, 0.030f, 0.052f, 0.058f)
+        private val BODY_SIDE = Curve(0.012f, 0.14f, 0.25f, 0.315f, 0.330f, 0.312f, 0.275f, 0.226f, 0.182f, 0.150f, 0.132f, 0.124f)
+
+        // How far up the body each height is, read off once, for finding its side quickly.
+        private const val LOWEST = -0.34f
+        private const val HIGHEST = 1.00f
+        private val HEIGHTS = FloatArray(97) { i ->
+            val y = LOWEST + (HIGHEST - LOWEST) * i / 96f
+            var low = 0f
+            var high = 1f
+            repeat(18) {
+                val middle = (low + high) / 2f
+                if (BODY_Y.at(middle) < y) low = middle else high = middle
+            }
+            (low + high) / 2f
+        }
+
+        // Where the colours of the neck change, from the back up to the head.
+        private val NAPE = floatArrayOf(0.36f, 0.47f, 0.55f, 0.635f, 0.735f, 0.84f)
+
+        // The wing, the long feathers first so that the short bright ones lie over them.
+        private val WING = arrayOf(
+            WingRow(4, -0.14f, 0.05f, 0.02f, -0.13f, 3.66f, 0.50f, 0.060f, 0.012f, 0),
+            WingRow(6, -0.10f, 0.20f, 0.14f, -0.10f, 3.64f, 0.38f, 0.066f, 0.024f, 1),
+            WingRow(6, 0.04f, 0.31f, 0.27f, -0.02f, 3.62f, 0.31f, 0.064f, 0.036f, 2),
+            WingRow(5, 0.17f, 0.39f, 0.35f, 0.12f, 3.60f, 0.25f, 0.062f, 0.048f, 3),
+        )
 
         private val POLE_Y = floatArrayOf(-0.42f, -0.42f, -0.44f, -0.62f, -0.85f, -1.2f, -1.7f, -2.4f, -9.0f)
         private val POLE_R = floatArrayOf(0.002f, 0.196f, 0.210f, 0.207f, 0.204f, 0.207f, 0.204f, 0.206f, 0.206f)
 
-        // The tail, back plumes first so the front ones lie over them.
-        private val PLUMES = arrayOf(
-            Plume(1.95f, 4.55f, 1.28f, 0.085f, -0.16f, 0, 0.00f),
-            Plume(2.35f, 4.35f, 1.10f, 0.080f, -0.10f, 1, 0.35f),
-            Plume(2.95f, 4.55f, 0.66f, 0.070f, -0.05f, 1, 0.85f),
-            Plume(2.10f, 4.70f, 1.12f, 0.080f, 0.02f, 0, 0.12f),
-            Plume(2.50f, 4.60f, 0.98f, 0.080f, 0.06f, 2, 0.45f),
-            Plume(2.72f, 4.75f, 0.76f, 0.072f, 0.10f, 3, 0.65f),
-            Plume(3.15f, 4.85f, 0.50f, 0.062f, 0.13f, 2, 1.00f),
-        )
-
         // What can be touched, in the order it is looked for.
         private val SPOTS = arrayOf(
-            Spot(RoosterPart.NEAR_EYE, 0.075f, 0.058f, 0.135f, 0.135f),
-            Spot(RoosterPart.FAR_EYE, 0.075f, 0.058f, 0.135f, 0.125f),
-            Spot(RoosterPart.BEAK, 0.200f, -0.03f, 0f, 0.09f),
-            Spot(RoosterPart.COMB, -0.05f, 0.27f, 0f, 0.17f),
-            Spot(RoosterPart.HEAD, 0f, 0f, 0f, 0.17f),
-            Spot(RoosterPart.NECK, SPINE_X, 0.88f, 0f, 0.13f),
-            Spot(RoosterPart.NECK, SPINE_X, 0.70f, 0f, 0.15f),
-            Spot(RoosterPart.NECK, SPINE_X, 0.50f, 0f, 0.18f),
-            Spot(RoosterPart.BODY, 0.06f, 0.06f, 0f, 0.38f),
-            Spot(RoosterPart.TAIL, -0.62f, 0.32f, 0f, 0.24f),
-            Spot(RoosterPart.TAIL, -0.95f, 0.18f, 0f, 0.30f),
+            Spot(DanphePart.NEAR_EYE, 0.080f, 0.056f, 0.130f, 0.125f),
+            Spot(DanphePart.FAR_EYE, 0.080f, 0.056f, 0.130f, 0.115f),
+            Spot(DanphePart.BEAK, 0.215f, -0.03f, 0f, 0.085f),
+            Spot(DanphePart.CREST, -0.14f, 0.32f, 0f, 0.18f),
+            Spot(DanphePart.HEAD, 0f, 0f, 0f, 0.18f),
+            Spot(DanphePart.NECK, SPINE_X, 0.86f, 0f, 0.14f),
+            Spot(DanphePart.NECK, SPINE_X, 0.69f, 0f, 0.16f),
+            Spot(DanphePart.NECK, SPINE_X, 0.52f, 0f, 0.20f),
+            Spot(DanphePart.BODY, 0.05f, 0.08f, 0f, 0.40f),
+            Spot(DanphePart.TAIL, -0.62f, -0.18f, 0f, 0.20f),
+            Spot(DanphePart.TAIL, -0.82f, -0.38f, 0f, 0.20f),
         )
 
-        // Roughly where each part of the head is, for deciding which covers which: the
-        // skull, the comb, the beak, the two eyes and the two wattles.
+        // Roughly where each part of the head is, for deciding which covers which: the skull,
+        // the crest, the beak and the two eyes.
         private val HEAD_PARTS = arrayOf(
             floatArrayOf(0f, 0f, 0f),
-            floatArrayOf(-0.03f, 0.17f, 0f),
-            floatArrayOf(0.19f, -0.02f, 0f),
-            floatArrayOf(0.075f, 0.058f, 0.125f),
-            floatArrayOf(0.075f, 0.058f, -0.125f),
-            floatArrayOf(0.10f, -0.13f, 0.045f),
-            floatArrayOf(0.10f, -0.13f, -0.045f),
+            floatArrayOf(-0.10f, 0.17f, 0f),
+            floatArrayOf(0.20f, -0.02f, 0f),
+            floatArrayOf(0.075f, 0.056f, 0.125f),
+            floatArrayOf(0.075f, 0.056f, -0.125f),
         )
     }
 }
