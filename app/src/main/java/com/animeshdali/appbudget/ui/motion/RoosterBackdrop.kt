@@ -85,20 +85,20 @@ private class RoosterPainter {
     // Function that draws the bird, at full strength above a line and as a wash below it.
     // Variables:
     // canvas is what to draw on, and width and height its size.
-    // edge is where the line is.
-    fun draw(canvas: Canvas, width: Float, height: Float, edge: Float) {
+    // edge is where the line is, and wash how strong the paint below it is, 0 to 1.
+    fun draw(canvas: Canvas, width: Float, height: Float, edge: Float, wash: Float) {
         if (edge > 0f) {
             val whole = canvas.save()
             canvas.clipRect(0f, 0f, width, minOf(edge, height))
             triangles(canvas, width, height)
             canvas.restoreToCount(whole)
         }
-        if (edge < height) {
+        if (edge < height && wash > 0.004f) {
             // One layer with one strength, so paint over paint is no stronger than the limit.
             val whole = canvas.save()
             canvas.clipRect(0f, maxOf(0f, edge), width, height)
             canvas.saveLayerAlpha(
-                0f, maxOf(0f, edge), width, height, (RoosterStage.WASH * 255).toInt(),
+                0f, maxOf(0f, edge), width, height, (wash * 255).toInt(),
             )
             triangles(canvas, width, height)
             canvas.restoreToCount(whole)
@@ -204,7 +204,7 @@ internal fun RoosterBackdrop(
         val at = where(size.width, size.height)
         val standing = (if (still) null else pose.value) ?: RoosterMotion.still(at.cover, at.travel, mood)
         scene.painter.rooster.build(standing, at.frame())
-        drawIntoCanvas { scene.painter.draw(it.nativeCanvas, size.width, size.height, at.edge) }
+        drawIntoCanvas { scene.painter.draw(it.nativeCanvas, size.width, size.height, at.edge, at.wash) }
     }
 }
 
@@ -224,7 +224,7 @@ internal class RoosterView(context: Context, private val mood: RoosterMood) : Vi
         val w = width.toFloat()
         val h = height.toFloat()
         painter.rooster.build(RoosterMotion.still(0f, 0f, mood), RoosterStage(w, h, h, h, 0f).frame())
-        painter.draw(canvas, w, h, h)
+        painter.draw(canvas, w, h, h, 0f)
     }
 }
 

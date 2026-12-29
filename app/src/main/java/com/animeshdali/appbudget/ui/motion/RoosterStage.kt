@@ -33,11 +33,17 @@ data class RoosterStage(
     val travel: Float
         get() = if (height <= 0f) 0f else (scrolled / height).coerceAtLeast(0f)
 
+    // How strongly the bird is painted behind the page. Nothing at first, or the pole would
+    // run down behind the settings for no reason, then coming up once the bird is back there.
+    val wash: Float
+        get() = WASH * RoosterMotion.smooth((travel - WASH_FROM) / WASH_OVER)
+
     // Function that gives the bird's place and size.
     fun frame(): RoosterFrame {
         val grown = RoosterMotion.smooth((travel - GROW_FROM) / GROW_OVER)
         // On the stage: the crown just under the title and the twine just above the page.
-        val small = stageHeight / STAGE_UNITS
+        // GUARD: a tall, narrow stage would push the head off the side, so the width counts too.
+        val small = minOf(stageHeight / STAGE_UNITS, width * 0.50f)
         // Behind the page: as large as fits, a little above the bottom.
         val large = minOf(width * 0.42f, height * 0.25f)
         val unit = small + (large - small) * grown
@@ -54,6 +60,8 @@ data class RoosterStage(
         const val WASH = 0.18f
 
         private const val STAGE_UNITS = 2.86f   // the bird's height, crown to twine
+        private const val WASH_FROM = 0.20f
+        private const val WASH_OVER = 0.35f
         private const val GROW_FROM = 0.34f
         private const val GROW_OVER = 0.90f
     }

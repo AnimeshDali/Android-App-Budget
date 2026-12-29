@@ -125,6 +125,24 @@ class RoosterMotionTest {
     }
 
     @Test
+    fun `behind the page it starts unseen and never passes the readable limit`() {
+        assertEquals(0f, stage(0f).wash, 0f)
+        var scrolled = 0f
+        while (scrolled < 8_000f) {
+            assertTrue(stage(scrolled).wash <= RoosterStage.WASH)
+            scrolled += 40f
+        }
+        assertEquals(RoosterStage.WASH, stage(8_000f).wash, 1e-6f)
+    }
+
+    @Test
+    fun `on a narrow stage the whole bird still fits across`() {
+        val f = RoosterStage(400f, 900f, 900f, 900f, 0f).frame()
+        assertTrue("tail", f.centreX - 1.25f * f.unit > -0.25f * f.unit)
+        assertTrue("head", f.centreX + 0.60f * f.unit < 400f)
+    }
+
+    @Test
     fun `a screen with no size is not divided by`() {
         val none = RoosterStage(0f, 0f, 0f, 0f, 0f)
         assertEquals(0f, none.travel, 0f)

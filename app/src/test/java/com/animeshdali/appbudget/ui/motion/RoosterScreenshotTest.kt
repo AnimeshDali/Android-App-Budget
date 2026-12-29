@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -112,7 +113,7 @@ class RoosterScreenshotTest {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     AndroidView(
                         factory = { RoosterView(it, RoosterMood.STARING) },
-                        modifier = Modifier.fillMaxSize().height(260.dp),
+                        modifier = Modifier.fillMaxWidth().height(260.dp),
                     )
                 }
             }
@@ -160,6 +161,11 @@ class RoosterScreenshotTest {
 
     @Test
     fun `the whole screen at the largest font setting`() = screen("large-font", true, 2f)
+
+    // Taller than any phone, so that every section of the page is in one picture.
+    @Test
+    @Config(qualifiers = "w411dp-h1700dp-xhdpi")
+    fun `the whole page, end to end`() = screen("full-page", true)
 
     @Test
     @Config(qualifiers = "w320dp-h568dp-xhdpi")
