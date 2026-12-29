@@ -392,26 +392,12 @@ fun BudgetScreen(
                 // ---- The window -----------------------------------------------------------
                 item {
                     Section(stringResource(R.string.window)) {
-                        // Two ends, each one a field that opens a picker. The pair of
-                        // buttons they replace could only step the start, so the end of
-                        // the window could not be set at all.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(S2),
-                        ) {
-                            WindowField(
-                                label = stringResource(R.string.window_start),
-                                time = clockText(draft.windowStartMinuteOfDay),
-                                onClick = { pickingStart = true },
-                                modifier = Modifier.weight(1f),
-                            )
-                            WindowField(
-                                label = stringResource(R.string.window_end),
-                                time = clockText(draft.windowEndMinuteOfDay),
-                                onClick = { pickingEnd = true },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        WindowFields(
+                            startMinuteOfDay = draft.windowStartMinuteOfDay,
+                            endMinuteOfDay = draft.windowEndMinuteOfDay,
+                            onPickStart = { pickingStart = true },
+                            onPickEnd = { pickingEnd = true },
+                        )
                         Text(
                             stringResource(R.string.window_note),
                             style = MaterialTheme.typography.bodyMedium,
@@ -570,23 +556,13 @@ fun BudgetScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(S2))
-                            // Four chips in a row rather than four stacked links. Stacked
-                            // and full width they carried the weight of a primary action,
-                            // which is the wrong weight for something that cannot be
-                            // undone. A chip is a choice, and the long ones ask first.
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(S2)) {
-                                for ((chipRes, labelRes, span) in lockChoices()) {
-                                    AssistChip(
-                                        onClick = {
-                                            if (span >= CONFIRM_LOCK_ABOVE) {
-                                                confirmingLock = labelRes to span
-                                            } else {
-                                                applyLock(span)
-                                            }
-                                        },
-                                        label = { Text(stringResource(chipRes)) },
-                                        modifier = Modifier.heightIn(min = S6),
-                                    )
+                            LockChips { labelRes, span ->
+                                // A lock that ends today starts at once. A longer one
+                                // asks first, because nothing shortens it afterwards.
+                                if (span >= CONFIRM_LOCK_ABOVE) {
+                                    confirmingLock = labelRes to span
+                                } else {
+                                    applyLock(span)
                                 }
                             }
                         }
@@ -1002,6 +978,61 @@ internal fun MinutesSlider(
             thumb = { BudgetThumb() },
             track = { BudgetTrack(fraction = (position / span).coerceIn(0f, 1f)) },
         )
+    }
+}
+
+// Function that draws both ends of the window side by side. Internal rather than private
+// so a screenshot test can render the pair on its own, which is how the labels were
+// checked at the largest font setting.
+// Variables:
+// startMinuteOfDay and endMinuteOfDay are the two ends, in minutes from midnight.
+// onPickStart and onPickEnd open the picker for that end.
+@Composable
+internal fun WindowFields(
+    startMinuteOfDay: Int,
+    endMinuteOfDay: Int,
+    onPickStart: () -> Unit,
+    onPickEnd: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(S2),
+    ) {
+        WindowField(
+            label = stringResource(R.string.window_start),
+            time = clockText(startMinuteOfDay),
+            onClick = onPickStart,
+            modifier = Modifier.weight(1f),
+        )
+        WindowField(
+            label = stringResource(R.string.window_end),
+            time = clockText(endMinuteOfDay),
+            onClick = onPickEnd,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+// Function that draws the lock lengths as chips in a row. Four stacked full-width links
+// carried the weight of a primary action, which is the wrong weight for something that
+// cannot be undone. A chip is a choice.
+// Variables:
+// onPick is called with the phrase the question should use and the length in
+// milliseconds, and decides for itself whether to ask first.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LockChips(onPick: (labelRes: Int, span: Long) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(S2),
+        verticalArrangement = Arrangement.spacedBy(S2),
+    ) {
+        for ((chipRes, labelRes, span) in lockChoices()) {
+            AssistChip(
+                onClick = { onPick(labelRes, span) },
+                label = { Text(stringResource(chipRes)) },
+                modifier = Modifier.heightIn(min = S6),
+            )
+        }
     }
 }
 
