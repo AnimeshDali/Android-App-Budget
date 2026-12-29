@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.animeshdali.appbudget.ui.sound.Speaker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -65,8 +66,8 @@ class RoosterTouchTest {
 
     @Before
     fun setUp() {
-        scene = RoosterScene(RuntimeEnvironment.getApplication())
-        scene.squeaks = false
+        val app = RuntimeEnvironment.getApplication()
+        scene = RoosterScene(app, Speaker(app).apply { on = false })
         // Drawn once by hand, so that every part has a place.
         scene.width = 822f
         scene.height = 1_600f

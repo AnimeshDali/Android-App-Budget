@@ -22,6 +22,7 @@
 //   val parked = RoosterMotion.still(cover, travel, mood)
 package com.animeshdali.appbudget.ui.motion
 
+import com.animeshdali.appbudget.ui.sound.Noise
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.floor
@@ -109,7 +110,7 @@ class RoosterMotion {
     // Variables:
     // part is what was tapped, or null for the empty stage beside it.
     // Returns the noise it makes, or null for none.
-    fun poke(part: RoosterPart?): RoosterNoise? {
+    fun poke(part: RoosterPart?): Noise? {
         // Step 1: while it sulks, all anyone gets is a flick of the tail.
         if (sulking) {
             tail.moving += 7f
@@ -122,7 +123,7 @@ class RoosterMotion {
         if (bother >= PATIENCE) {
             bother = 0f
             sulk = SULK_SECONDS
-            return RoosterNoise.SQUAWK
+            return Noise.SQUAWK
         }
         // Step 4: otherwise it depends where.
         return when (part) {
@@ -130,21 +131,21 @@ class RoosterMotion {
                 if (part == RoosterPart.NEAR_EYE) winceNear = 1.6f else winceFar = 1.6f
                 neck.moving -= 4.5f
                 pole.moving -= 1.1f
-                RoosterNoise.SQUEAK
+                Noise.SQUEAK
             }
             RoosterPart.COMB, RoosterPart.BEAK -> {
                 fluster = max(fluster, 0.60f)
                 neck.moving += 3.2f
-                RoosterNoise.SQUAWK
+                Noise.SQUAWK
             }
             RoosterPart.TAIL -> {
                 tail.moving += 11f
                 pole.moving += 1.3f
-                RoosterNoise.SQUEAK
+                Noise.SQUEAK
             }
             RoosterPart.HEAD, RoosterPart.NECK, RoosterPart.BODY -> {
                 startle()
-                RoosterNoise.SQUEAK
+                Noise.SQUEAK
             }
         }
     }

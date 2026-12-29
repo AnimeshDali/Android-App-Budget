@@ -37,50 +37,43 @@
     <string name="limits_off">Off</string>
     <string name="daily_limit">Each day</string>
     <string name="weekly_limit">Each week</string>
-    <string name="window">Active between</string>
+    <string name="window_start_said">Limits start at %1$s</string>
+    <string name="window_end_said">Limits end at %1$s</string>
+    <string name="window_to">to</string>
     <string name="window_note">Use outside these hours is neither counted nor blocked</string>
-    <string name="window_start">Starts</string>
-    <string name="window_end">Ends</string>
     <string name="window_start_title">When counting starts</string>
     <string name="window_end_title">When counting ends</string>
     <string name="midnight">Midnight</string>
     <string name="action_set">Set</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
 
     <!-- Apps -->
-    <string name="section_apps">Apps</string>
-    <string name="apps_show">Choose apps</string>
+    <string name="blocked_apps">Blocked Apps</string>
+    <string name="blocked_apps_none">None yet. Tap to choose.</string>
     <string name="apps_search">Search apps</string>
     <string name="apps_search_clear">Clear the search</string>
     <string name="apps_none_found">No app matches %1$s</string>
-    <string name="apps_hide">Done choosing</string>
 
     <!-- Saving -->
     <string name="save">Save</string>
     <string name="discard">Discard</string>
-    <string name="unsaved">Unsaved changes</string>
 
     <!-- The lock -->
-    <string name="section_lock">Lock</string>
-    <string name="section_bird">The bird</string>
-    <string name="bird_squeaks">Squeaks when touched</string>
-    <string name="bird_squeaks_note">Never while the phone is on silent</string>
+    <string name="lock_action">Lock</string>
+    <string name="lock_how_long">Lock for how long?</string>
+    <string name="lock_choose">Choose a length</string>
+    <string name="lock_warning">Your limits can then only get stricter, and the lock cannot be shortened. Only uninstalling the app or clearing its data ends it early.</string>
+    <string name="lock_today">Today</string>
     <string name="lock_until">Locked until %1$s</string>
     <string name="lock_explain">Until then the limits can be made stricter but never looser</string>
-    <string name="lock_honest">Uninstalling the app or clearing its data would still clear it. Android gives no app the power to prevent that.</string>
-    <string name="lock_prompt">Lock the settings so they cannot be loosened</string>
-    <string name="lock_for">Lock for %1$s</string>
-    <string name="lock_rest_of_today">the rest of today</string>
     <string name="lock_24h">24 hours</string>
     <string name="lock_7d">7 days</string>
     <string name="lock_30d">30 days</string>
-    <string name="lock_chip_today">Today</string>
-    <string name="lock_chip_24h">24 hours</string>
-    <string name="lock_chip_7d">7 days</string>
-    <string name="lock_chip_30d">30 days</string>
-    <string name="lock_confirm_title">Lock for %1$s?</string>
-    <string name="lock_confirm_body">Until it ends the settings cannot be changed and the lock cannot be shortened</string>
-    <string name="lock_confirm_action">Lock</string>
+
+    <!-- Sounds -->
+    <string name="sounds">Sounds</string>
+    <string name="sounds_note">Never while the phone is on silent</string>
 
     <!-- The blocking panel -->
     <string name="blocked_title">%1$s is out of time</string>
@@ -110,9 +103,5 @@
     <plurals name="days_not_recorded">
         <item quantity="one">%d day this week has no record, so the weekly figure is a floor</item>
         <item quantity="other">%d days this week have no record, so the weekly figure is a floor</item>
-    </plurals>
-    <plurals name="apps_selected">
-        <item quantity="one">%d app</item>
-        <item quantity="other">%d apps</item>
     </plurals>
 </resources>

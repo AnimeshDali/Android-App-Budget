@@ -30,6 +30,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.ui.BudgetScreen
+import com.animeshdali.appbudget.ui.sound.rememberSpeaker
 import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -61,7 +62,7 @@ class RoosterScreenshotTest {
                     val density = LocalDensity.current.density
                     Box(Modifier.fillMaxSize()) {
                         RoosterBackdrop(
-                            scene = rememberRoosterScene(squeaks = false),
+                            scene = rememberRoosterScene(rememberSpeaker(on = false)),
                             stage = { w, h ->
                                 val s = 232 * density
                                 val gone = scrolledDp * density

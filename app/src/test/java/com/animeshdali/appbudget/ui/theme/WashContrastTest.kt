@@ -8,6 +8,7 @@
 package com.animeshdali.appbudget.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.animeshdali.appbudget.ui.motion.RoosterStage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,6 +66,17 @@ class WashContrastTest {
     fun `text is readable over the bird, whatever it is painted`() {
         check(darkText, washed(Slate1, Color.White), "over white paint")
         check(lightText, washed(Paper1, Color.Black), "over black paint")
+    }
+
+    @Test
+    fun `what is written on a button is readable, from the light top of it to the dark foot`() {
+        for ((text, face, lip) in listOf(
+            Triple(OnOchre, ButtonOrange, ButtonOrangeLip), Triple(Chalk, ButtonTeal, ButtonTealLip),
+        )) {
+            for (behind in listOf(lerp(face, Color.White, 0.12f), face, lerp(face, lip, 0.28f))) {
+                assertTrue("%.2f:1".format(ratio(text, behind)), ratio(text, behind) >= 4.5)
+            }
+        }
     }
 
     @Test

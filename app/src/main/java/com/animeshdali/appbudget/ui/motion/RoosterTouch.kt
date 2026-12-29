@@ -1,6 +1,6 @@
-// Connects the rooster to the finger, the loudspeaker and the way the phone is held.
+// Connects the rooster to the finger and to the way the phone is held.
 // Input  is touches on the bird's stage, and the phone's gravity sensor.
-// Output is what the bird feels, handed to its RoosterScene, and its noises.
+// Output is what the bird feels, handed to its RoosterScene.
 //
 // Up and down belongs to the page. A finger that moves up or down scrolls, as it does
 // anywhere else, and the bird only watches it go by. The bird gets three things:
@@ -9,7 +9,7 @@
 //   a finger rested on the head, neck or body, which strokes it from then on.
 //
 // Usage: from Compose
-//   val scene = rememberRoosterScene(squeaks = squeaks)
+//   val scene = rememberRoosterScene(speaker)
 //   Modifier.roosterTouch(scene, origin = { Offset(x, y) })
 package com.animeshdali.appbudget.ui.motion
 
@@ -18,10 +18,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioManager
-import android.media.AudioTrack
 import android.view.Surface
 import android.view.WindowManager
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -32,7 +28,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
-import kotlin.random.Random
 
 // How long a finger rests on the bird before it counts as stroking it.
 private const val REST_MILLIS = 260L
@@ -111,65 +106,6 @@ internal fun Modifier.roosterTouch(scene: RoosterScene, origin: () -> Offset): M
             }
         }
     }
-
-// Plays the bird's noises.
-internal class RoosterSpeaker(context: Context) {
-
-    private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val tracks = HashMap<RoosterNoise, AudioTrack>()
-
-    // Function that plays one noise, unless the phone is set to silent or vibrate.
-    fun play(noise: RoosterNoise) {
-        if (audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        try {
-            val track = tracks.getOrPut(noise) { load(noise) }
-            // GUARD: a phone that would not make the track gives one that throws when used.
-            if (track.state != AudioTrack.STATE_INITIALIZED) return
-            if (track.playState != AudioTrack.PLAYSTATE_STOPPED) track.stop()
-            track.reloadStaticData()
-            // Never quite the same twice, or it sounds like a button.
-            track.playbackRate = (RATE * (0.90 + 0.26 * Random.nextDouble())).toInt()
-            track.play()
-        } catch (e: IllegalStateException) {
-            // The noise is a joke. It is never worth stopping the app for.
-        } catch (e: UnsupportedOperationException) {
-            // No audio at all on this phone, which comes to the same thing.
-        }
-    }
-
-    // Function that lets go of the loudspeaker.
-    fun close() {
-        tracks.values.forEach { it.release() }
-        tracks.clear()
-    }
-
-    private fun load(noise: RoosterNoise): AudioTrack {
-        val samples = RoosterVoice.samples(noise, RATE)
-        val track = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setSampleRate(RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build(),
-            )
-            .setTransferMode(AudioTrack.MODE_STATIC)
-            .setBufferSizeInBytes(samples.size * 2)
-            .build()
-        track.write(samples, 0, samples.size)
-        return track
-    }
-
-    private companion object {
-        const val RATE = 44_100
-    }
-}
 
 // Reports which way is up, from the pull of gravity. It needs no permission.
 // Variables:

@@ -5,6 +5,7 @@
 // Usage: gradle :app:test
 package com.animeshdali.appbudget.ui.motion
 
+import com.animeshdali.appbudget.ui.sound.Noise
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -139,7 +140,7 @@ class RoosterMotionTest {
     @Test
     fun `a poke in one eye shuts that eye and not the other`() {
         val motion = RoosterMotion()
-        assertEquals(RoosterNoise.SQUEAK, motion.poke(RoosterPart.FAR_EYE))
+        assertEquals(Noise.SQUEAK, motion.poke(RoosterPart.FAR_EYE))
         val pose = motion.feel(0.1f).last()
         assertEquals(1f, pose.winceFar, 0f)
         assertEquals(0f, pose.winceNear, 0f)

@@ -31,9 +31,12 @@ internal val Ochre = Color(0xFFD9A03C)
 internal val OchreDim = Color(0xFF7A5A1C)   // the accent's quiet container
 internal val OnOchre = Color(0xFF180F02)    // dark ink on the accent
 
-// There is still only one accent in the interface. The painting's teal and red both live
-// in the backdrop, where they draw a bird rather than mark a state, so they never compete
-// with the ochre for meaning. A screen with two accents has neither of them mean anything.
+// The big buttons are painted like the bird and, like it, are the same in light and dark.
+// Orange is for the lock and for whatever has been chosen in a question. Teal is for the rest.
+internal val ButtonOrange = Color(0xFFE8892B)
+internal val ButtonOrangeLip = Color(0xFF9C4F16)
+internal val ButtonTeal = Color(0xFF2A6076)
+internal val ButtonTealLip = Color(0xFF163848)
 
 // Error, taken from the bird's comb and toned down to sit inside the palette.
 internal val Comb = Color(0xFFF0907F)

@@ -9,7 +9,7 @@
 // so an older phone gets the bird standing still, painted into a half-size picture instead.
 //
 // Usage: from Compose, inside a Box, before the page
-//   val scene = rememberRoosterScene(squeaks = true)
+//   val scene = rememberRoosterScene(rememberSpeaker(on = true))
 //   RoosterBackdrop(scene, stage = { width, height -> RoosterStage(...) }, mood = mood,
 //       modifier = Modifier.matchParentSize())
 // Usage: from a plain window
@@ -43,6 +43,8 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.animeshdali.appbudget.ui.sound.Noise
+import com.animeshdali.appbudget.ui.sound.Speaker
 import com.animeshdali.appbudget.ui.theme.BirdInk
 import com.animeshdali.appbudget.ui.theme.BodyShade
 import com.animeshdali.appbudget.ui.theme.BodyWarm
@@ -141,11 +143,10 @@ private class RoosterPainter {
 
 // One bird: how it was last drawn, how it is moving, and what it can feel. Everything here
 // is used from the main thread only.
-internal class RoosterScene(context: Context) {
+internal class RoosterScene(context: Context, private val speaker: Speaker) {
     internal val rooster get() = painter.rooster
     private val painter = RoosterPainter()
     val motion = RoosterMotion()
-    val speaker = RoosterSpeaker(context)
     val balance = RoosterBalance(context) { lean = it }
 
     var width = 0f
@@ -154,8 +155,7 @@ internal class RoosterScene(context: Context) {
     var scrolled = 0f
     var speed = 0f
 
-    // Whether it makes a noise, and whether it moves at all.
-    var squeaks = true
+    // Whether it stands still, on a phone with animations switched off.
     var still = false
 
     // The part most recently tapped, or null when that was beside the bird.
@@ -205,29 +205,28 @@ internal class RoosterScene(context: Context) {
         lastTapped = part
         // GUARD: standing still, nothing ever moves its patience on, so a poke that wore it
         // out would leave it sulking for good. There it only makes its noise.
-        val noise = (if (still) part?.let { RoosterNoise.SQUEAK } else motion.poke(part)) ?: return
-        if (squeaks) speaker.play(noise)
+        val noise = (if (still) part?.let { Noise.SQUEAK } else motion.poke(part)) ?: return
+        speaker.play(noise)
     }
 
     // Function that ends a touch. A pole pulled well over squeaks as it springs back.
     fun letGo() {
         val far = pull?.div(rooster.unit.coerceAtLeast(1f)) ?: 0f
-        if (squeaks && !motion.sulking && kotlin.math.abs(far) > 0.35f) speaker.play(RoosterNoise.SQUEAK)
+        if (!motion.sulking && kotlin.math.abs(far) > 0.35f) speaker.play(Noise.SQUEAK)
         finger = null
         stroking = false
         pull = null
     }
 }
 
-// Function that makes the bird and looks after what it borrows from the phone: the
-// loudspeaker, and the gravity sensor, which runs only while the app is on the screen.
+// Function that makes the bird, and runs the phone's gravity sensor for it while the app is on
+// the screen and not otherwise.
 // Variables:
-// squeaks says whether it makes a noise when touched.
+// speaker plays its noises.
 @Composable
-internal fun rememberRoosterScene(squeaks: Boolean): RoosterScene {
+internal fun rememberRoosterScene(speaker: Speaker): RoosterScene {
     val context = LocalContext.current
-    val scene = remember(context) { RoosterScene(context.applicationContext) }
-    scene.squeaks = squeaks
+    val scene = remember(context, speaker) { RoosterScene(context.applicationContext, speaker) }
     scene.still = motionIsOff() || !CHIP_DRAWS_TRIANGLES
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -245,7 +244,6 @@ internal fun rememberRoosterScene(squeaks: Boolean): RoosterScene {
             scene.balance.stop()
         }
     }
-    DisposableEffect(scene) { onDispose { scene.speaker.close() } }
     return scene
 }
 
@@ -332,7 +330,7 @@ internal class RoosterView(context: Context, private val mood: RoosterMood) : Vi
 // Returns true when animations are switched off in the phone's accessibility settings, and
 // true in a preview, where an endless animation would never settle.
 @Composable
-private fun motionIsOff(): Boolean {
+internal fun motionIsOff(): Boolean {
     if (LocalInspectionMode.current) return true
     val resolver = LocalContext.current.contentResolver
     return remember(resolver) {
