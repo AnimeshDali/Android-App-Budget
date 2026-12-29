@@ -77,7 +77,9 @@ private const val CAMERA_DISTANCE = 14f
 // Variables:
 // apps are every app that could be watched, already in the order they should appear.
 // selected is the set of package names currently watched.
-// enabled is false when the lock forbids changing the selection.
+// enabled reports, for one app, whether it may be turned on or off at the moment. The
+//   lock allows an app to be added but not taken away, so this is asked app by app rather
+//   than being one flag for the whole wheel.
 // query is what has been typed in the search box.
 // onQueryChange is called as it is typed.
 // onToggle is called with a package name and whether it should now be watched.
@@ -88,7 +90,7 @@ private const val CAMERA_DISTANCE = 14f
 internal fun AppWheel(
     apps: List<InstalledApp>,
     selected: Set<String>,
-    enabled: Boolean,
+    enabled: (InstalledApp) -> Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
     onToggle: (String, Boolean) -> Unit,
@@ -147,7 +149,7 @@ internal fun AppWheel(
                 AppTile(
                     app = app,
                     checked = app.packageName in selected,
-                    enabled = enabled,
+                    enabled = enabled(app),
                     onToggle = { on -> onToggle(app.packageName, on) },
                     icon = icon,
                     placeInWheel = {

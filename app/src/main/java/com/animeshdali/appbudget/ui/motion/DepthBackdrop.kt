@@ -9,7 +9,7 @@
 // The ring lies flat, so near the top of the screen it is seen almost edge on and reads as
 // a shallow band behind the figure. Scrolling leans it towards the viewer until it is very
 // nearly round, and that turn is what makes it read as a solid object in a room rather than
-// as a flat pattern. Measured in DepthFieldTest: 0.44 tall per wide at the top, 0.95 at the
+// as a flat pattern. Measured in DepthFieldTest: 0.63 tall per wide at the top, 0.94 at the
 // bottom.
 //
 // Everything is drawn into one offscreen layer carrying a single alpha, so two dots that
@@ -54,9 +54,10 @@ import kotlin.math.PI
 // phone draws it without thinking about it.
 private const val POINT_COUNT = 190
 
-// The ring's shape, in its own units.
+// The ring's shape, in its own units. The tube is thin on purpose: at 0.30 the points
+// smear into a cloud and the ring stops reading as a ring at all. Tried and looked at.
 private const val MAJOR_RADIUS = 1.0f
-private const val MINOR_RADIUS = 0.30f
+private const val MINOR_RADIUS = 0.08f
 
 // The strongest the whole backdrop may ever be. See the file header: the secondary text
 // colour stops clearing 4.5:1 above 0.265, so this leaves a margin under it.
@@ -72,7 +73,7 @@ private const val STILL_PHASE = 0.18f
 
 // How far the ring leans and how far it recedes between the top of the screen and the
 // bottom. Both together: leaning alone would read as a flip, receding alone as a zoom.
-private const val TILT_AT_TOP = 0.32f
+private const val TILT_AT_TOP = 0.62f
 private const val TILT_AT_BOTTOM = 1.18f
 private const val CAMERA_AT_TOP = 2.9f
 private const val CAMERA_AT_BOTTOM = 4.6f
@@ -120,9 +121,9 @@ internal fun DepthBackdrop(
             focalLength = 2.4f,
             widthPx = size.width,
             heightPx = size.height,
-            baseRadiusPx = size.width / 170f,
+            baseRadiusPx = size.width / 150f,
             nearAlpha = 1.0f,
-            farAlpha = 0.18f,
+            farAlpha = 0.45f,
         )
 
         // Step 2: Draw it back to front, so a near point covers a far one. The colour warms

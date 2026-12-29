@@ -71,7 +71,7 @@ class AppWheelScreenshotTest {
                     AppWheel(
                         apps = apps,
                         selected = watched,
-                        enabled = enabled,
+                        enabled = { enabled },
                         query = query,
                         onQueryChange = {},
                         onToggle = { _, _ -> },

@@ -9,6 +9,7 @@ package com.animeshdali.appbudget.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -63,7 +65,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.animeshdali.appbudget.R
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.mutableFloatStateOf
 import com.animeshdali.appbudget.data.Prefs
+import com.animeshdali.appbudget.ui.apps.AppWheel
+import com.animeshdali.appbudget.ui.motion.AnimatedDepthBackdrop
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.BudgetStatus
 import com.animeshdali.appbudget.usage.BudgetStatusReader
@@ -114,8 +123,29 @@ fun BudgetScreen(
     var overlayAccess by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var appsExpanded by remember { mutableStateOf(false) }
+    var appQuery by remember { mutableStateOf("") }
 
     val apps = remember { InstalledApps.list(context) }
+
+    val listState = rememberLazyListState()
+
+    // How far the screen has been scrolled, in pixels, counted as it happens. The backdrop
+    // is the only thing that reads it, and it reads it outside composition, so scrolling
+    // moves the ring without rebuilding the screen behind it.
+    val scrolledPixels = remember { mutableFloatStateOf(0f) }
+    val scrollLink = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                scrolledPixels.floatValue =
+                    (scrolledPixels.floatValue - consumed.y).coerceAtLeast(0f)
+                return Offset.Zero
+            }
+        }
+    }
 
     // Refresh the figures and the permission state while the screen is open. writeLedger is
     // left false, so opening the app never changes the record.
@@ -156,318 +186,352 @@ fun BudgetScreen(
             )
         },
     ) { inner ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(inner),
-            contentPadding = PaddingValues(
-                start = S3, end = S3, top = S2, bottom = S6,
-            ),
-            verticalArrangement = Arrangement.spacedBy(S5),
         ) {
-            // ---- The moment ----------------------------------------------------------
-            item { Moment(status = status, usageAccess = usageAccess) }
-
-            // ---- Permissions, shown only when one is missing --------------------------
-            if (permissionsMissing) {
-                item {
-                    Section(stringResource(R.string.section_permissions)) {
-                        if (!usageAccess) {
-                            PermissionRow(
-                                icon = Icons.Outlined.Warning,
-                                label = stringResource(R.string.perm_usage),
-                                note = stringResource(R.string.perm_usage_why),
-                                onFix = onOpenUsageAccessSettings,
-                            )
-                        }
-                        if (!overlayAccess) {
-                            PermissionRow(
-                                icon = Icons.Outlined.Warning,
-                                label = stringResource(R.string.perm_overlay),
-                                note = stringResource(R.string.perm_overlay_why),
-                                onFix = onOpenOverlaySettings,
-                            )
-                        }
+            // The one moving thing on the screen. It sits behind everything, turns slowly
+            // when left alone, and opens out and recedes as the screen is scrolled.
+            AnimatedDepthBackdrop(
+                scrollFraction = {
+                    val info = listState.layoutInfo
+                    val viewport = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
+                    // GUARD: before the first measurement the viewport is nothing, and
+                    // dividing by it would put the ring at an undefined lean.
+                    if (viewport <= 0f) {
+                        0f
+                    } else {
+                        (scrolledPixels.floatValue / viewport).coerceIn(0f, 1f)
                     }
-                }
-            }
+                },
+                modifier = Modifier.matchParentSize(),
+            )
 
-            // ---- Limits ---------------------------------------------------------------
-            item {
-                Section(stringResource(R.string.section_limits)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = S6),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(
-                                    if (serviceOn) R.string.limits_running else R.string.limits_off,
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            if (locked && serviceOn) {
-                                Text(
-                                    stringResource(R.string.lock_until, stamp(committed.lockedUntilMillis)),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollLink),
+                contentPadding = PaddingValues(
+                    start = S3, end = S3, top = S2, bottom = S6,
+                ),
+                verticalArrangement = Arrangement.spacedBy(S5),
+            ) {
+                // ---- The moment ----------------------------------------------------------
+                item { Moment(status = status, usageAccess = usageAccess) }
+
+                // ---- Permissions, shown only when one is missing --------------------------
+                if (permissionsMissing) {
+                    item {
+                        Section(stringResource(R.string.section_permissions)) {
+                            if (!usageAccess) {
+                                PermissionRow(
+                                    icon = Icons.Outlined.Warning,
+                                    label = stringResource(R.string.perm_usage),
+                                    note = stringResource(R.string.perm_usage_why),
+                                    onFix = onOpenUsageAccessSettings,
+                                )
+                            }
+                            if (!overlayAccess) {
+                                PermissionRow(
+                                    icon = Icons.Outlined.Warning,
+                                    label = stringResource(R.string.perm_overlay),
+                                    note = stringResource(R.string.perm_overlay_why),
+                                    onFix = onOpenOverlaySettings,
                                 )
                             }
                         }
-                        Switch(
-                            checked = serviceOn,
-                            // Switching on is always allowed; switching off may not be.
-                            enabled = mayStop || !serviceOn,
-                            onCheckedChange = { wanted ->
-                                if (wanted || mayStop) {
-                                    serviceOn = wanted
-                                    prefs.setServiceWanted(wanted)
-                                    if (wanted) onStartService() else onStopService()
-                                }
-                            },
-                        )
                     }
+                }
 
-                    // Advice, not a permission. The limits work without it, but on several
-                    // makes of phone Android kills the service unless the app is exempt.
-                    if (serviceOn) {
+                // ---- Limits ---------------------------------------------------------------
+                item {
+                    Section(stringResource(R.string.section_limits)) {
                         Row(
                             modifier = Modifier.fillMaxWidth().heightIn(min = S6),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                stringResource(R.string.perm_battery_why),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = onOpenBatterySettings) {
-                                Text(stringResource(R.string.perm_battery_open))
-                            }
-                        }
-                    }
-
-                    MinutesSlider(
-                        label = stringResource(R.string.daily_limit),
-                        valueMillis = draft.dailyBudgetMillis,
-                        maxMinutes = DAILY_MAX_MINUTES,
-                        onChange = { draft = draft.copy(dailyBudgetMillis = it) },
-                    )
-                    MinutesSlider(
-                        label = stringResource(R.string.weekly_limit),
-                        valueMillis = draft.weeklyBudgetMillis,
-                        maxMinutes = WEEKLY_MAX_MINUTES,
-                        onChange = { draft = draft.copy(weeklyBudgetMillis = it) },
-                    )
-                }
-            }
-
-            // ---- The window -----------------------------------------------------------
-            item {
-                Section(stringResource(R.string.window)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = S6),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Outlined.DateRange,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Spacer(Modifier.size(S3))
-                        Text(
-                            stringResource(
-                                R.string.window_value,
-                                clock(draft.windowStartMinuteOfDay),
-                                clock(draft.windowEndMinuteOfDay),
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(
-                            onClick = { draft = draft.withWindowStart(draft.windowStartMinuteOfDay - 60) },
-                        ) { Text(stringResource(R.string.start_earlier)) }
-                        TextButton(
-                            onClick = { draft = draft.withWindowStart(draft.windowStartMinuteOfDay + 60) },
-                        ) { Text(stringResource(R.string.start_later)) }
-                    }
-                    Text(
-                        stringResource(R.string.window_note),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // ---- Apps ------------------------------------------------------------------
-            item {
-                Section(stringResource(R.string.section_apps)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = S6)
-                            .clip(MaterialTheme.shapes.medium)
-                            .toggleable(value = appsExpanded, onValueChange = { appsExpanded = it })
-                            .padding(horizontal = S1),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            pluralStringResource(
-                                R.plurals.apps_selected,
-                                draft.watchedPackages.size,
-                                draft.watchedPackages.size,
-                            ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            stringResource(if (appsExpanded) R.string.apps_hide else R.string.apps_show),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Icon(
-                            if (appsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-            }
-
-            if (appsExpanded) {
-                // The watched ones first, so a long list does not hide what is already set.
-                val ordered = apps.sortedWith(
-                    compareByDescending<InstalledApp> { it.packageName in draft.watchedPackages }
-                        .thenBy { it.label.lowercase() },
-                )
-                items(ordered.size) { index ->
-                    val app = ordered[index]
-                    val checked = app.packageName in draft.watchedPackages
-                    AppRow(
-                        label = app.label,
-                        checked = checked,
-                        // While locked an app may be added but not taken off.
-                        enabled = !(locked && checked),
-                        onToggle = { want ->
-                            draft = if (want) {
-                                draft.copy(watchedPackages = draft.watchedPackages + app.packageName)
-                            } else {
-                                draft.copy(watchedPackages = draft.watchedPackages - app.packageName)
-                            }
-                        },
-                    )
-                }
-            }
-
-            // ---- Saving, shown only when there is something to save ---------------------
-            if (dirty || refusals.isNotEmpty()) {
-                item {
-                    Section(stringResource(R.string.unsaved)) {
-                        for (line in refusals) {
-                            Row(verticalAlignment = Alignment.Top) {
-                                Icon(
-                                    Icons.Outlined.Info,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                                Spacer(Modifier.size(S3))
+                            Column(Modifier.weight(1f)) {
                                 Text(
-                                    line,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    stringResource(
+                                        if (serviceOn) R.string.limits_running else R.string.limits_off,
+                                    ),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
+                                if (locked && serviceOn) {
+                                    Text(
+                                        stringResource(R.string.lock_until, stamp(committed.lockedUntilMillis)),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
-                            Spacer(Modifier.height(S2))
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(S2)) {
-                            Button(
-                                onClick = {
-                                    val verdict = SettingsGuard.check(committed, draft, System.currentTimeMillis())
-                                    if (verdict.allowed) {
-                                        prefs.saveSettings(draft)
-                                        committed = draft
-                                        refusals = emptyList()
-                                    } else {
-                                        refusals = verdict.refusals
+                            Switch(
+                                checked = serviceOn,
+                                // Switching on is always allowed; switching off may not be.
+                                enabled = mayStop || !serviceOn,
+                                onCheckedChange = { wanted ->
+                                    if (wanted || mayStop) {
+                                        serviceOn = wanted
+                                        prefs.setServiceWanted(wanted)
+                                        if (wanted) onStartService() else onStopService()
                                     }
                                 },
-                            ) { Text(stringResource(R.string.save)) }
-                            TextButton(
-                                onClick = {
-                                    draft = committed
-                                    refusals = emptyList()
-                                },
-                            ) { Text(stringResource(R.string.discard)) }
+                            )
                         }
+
+                        // Advice, not a permission. The limits work without it, but on several
+                        // makes of phone Android kills the service unless the app is exempt.
+                        if (serviceOn) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = S6),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    stringResource(R.string.perm_battery_why),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = onOpenBatterySettings) {
+                                    Text(stringResource(R.string.perm_battery_open))
+                                }
+                            }
+                        }
+
+                        MinutesSlider(
+                            label = stringResource(R.string.daily_limit),
+                            valueMillis = draft.dailyBudgetMillis,
+                            maxMinutes = DAILY_MAX_MINUTES,
+                            onChange = { draft = draft.copy(dailyBudgetMillis = it) },
+                        )
+                        MinutesSlider(
+                            label = stringResource(R.string.weekly_limit),
+                            valueMillis = draft.weeklyBudgetMillis,
+                            maxMinutes = WEEKLY_MAX_MINUTES,
+                            onChange = { draft = draft.copy(weeklyBudgetMillis = it) },
+                        )
                     }
                 }
-            }
 
-            // ---- The lock ----------------------------------------------------------------
-            item {
-                Section(stringResource(R.string.section_lock)) {
-                    if (locked) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                // ---- The window -----------------------------------------------------------
+                item {
+                    Section(stringResource(R.string.window)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = S6),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Icon(
-                                Icons.Outlined.Lock,
+                                Icons.Outlined.DateRange,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(24.dp),
                             )
                             Spacer(Modifier.size(S3))
                             Text(
-                                stringResource(R.string.lock_until, stamp(committed.lockedUntilMillis)),
+                                stringResource(
+                                    R.string.window_value,
+                                    clock(draft.windowStartMinuteOfDay),
+                                    clock(draft.windowEndMinuteOfDay),
+                                ),
                                 style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
                             )
+                            TextButton(
+                                onClick = { draft = draft.withWindowStart(draft.windowStartMinuteOfDay - 60) },
+                            ) { Text(stringResource(R.string.start_earlier)) }
+                            TextButton(
+                                onClick = { draft = draft.withWindowStart(draft.windowStartMinuteOfDay + 60) },
+                            ) { Text(stringResource(R.string.start_later)) }
                         }
                         Text(
-                            stringResource(R.string.lock_explain),
+                            stringResource(R.string.window_note),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            stringResource(R.string.lock_honest),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        Text(
-                            stringResource(R.string.lock_prompt),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(S2))
-                        for ((labelRes, span) in lockChoices()) {
-                            TextButton(
-                                onClick = {
-                                    val until = if (span < 0) endOfToday(now) else now + span
-                                    val proposed = committed.copy(lockedUntilMillis = until)
-                                    val verdict = SettingsGuard.check(committed, proposed, now)
-                                    if (verdict.allowed) {
-                                        prefs.saveSettings(proposed)
-                                        committed = proposed
-                                        draft = proposed
-                                        refusals = emptyList()
-                                        // A lock with the limits off would do nothing.
-                                        if (!serviceOn) {
-                                            serviceOn = true
-                                            prefs.setServiceWanted(true)
-                                            onStartService()
-                                        }
+                    }
+                }
+
+                // ---- Apps ------------------------------------------------------------------
+                item {
+                    Section(stringResource(R.string.section_apps)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = S6)
+                                .clip(MaterialTheme.shapes.medium)
+                                .toggleable(value = appsExpanded, onValueChange = { appsExpanded = it })
+                                .padding(horizontal = S1),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.apps_selected,
+                                    draft.watchedPackages.size,
+                                    draft.watchedPackages.size,
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                stringResource(if (appsExpanded) R.string.apps_hide else R.string.apps_show),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Icon(
+                                if (appsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+
+                        if (appsExpanded) {
+                            Spacer(Modifier.height(S2))
+                            // The watched ones first, so a wheel two hundred tiles long does not
+                            // hide what is already set.
+                            val ordered = remember(apps, draft.watchedPackages) {
+                                apps.sortedWith(
+                                    compareByDescending<InstalledApp> {
+                                        it.packageName in draft.watchedPackages
+                                    }.thenBy { it.label.lowercase() },
+                                )
+                            }
+                            AppWheel(
+                                apps = ordered,
+                                selected = draft.watchedPackages,
+                                // While locked an app may be added but not taken off, so the
+                                // test is per app rather than one flag for the whole wheel.
+                                enabled = { app ->
+                                    !(locked && app.packageName in draft.watchedPackages)
+                                },
+                                query = appQuery,
+                                onQueryChange = { appQuery = it },
+                                onToggle = { packageName, want ->
+                                    draft = if (want) {
+                                        draft.copy(
+                                            watchedPackages = draft.watchedPackages + packageName,
+                                        )
                                     } else {
-                                        refusals = verdict.refusals
+                                        draft.copy(
+                                            watchedPackages = draft.watchedPackages - packageName,
+                                        )
                                     }
                                 },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = S6),
-                            ) {
-                                Text(
-                                    stringResource(R.string.lock_for, stringResource(labelRes)),
-                                    modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                // ---- Saving, shown only when there is something to save ---------------------
+                if (dirty || refusals.isNotEmpty()) {
+                    item {
+                        Section(stringResource(R.string.unsaved)) {
+                            for (line in refusals) {
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Icon(
+                                        Icons.Outlined.Info,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                    Spacer(Modifier.size(S3))
+                                    Text(
+                                        line,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Spacer(Modifier.height(S2))
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(S2)) {
+                                Button(
+                                    onClick = {
+                                        val verdict = SettingsGuard.check(committed, draft, System.currentTimeMillis())
+                                        if (verdict.allowed) {
+                                            prefs.saveSettings(draft)
+                                            committed = draft
+                                            refusals = emptyList()
+                                        } else {
+                                            refusals = verdict.refusals
+                                        }
+                                    },
+                                ) { Text(stringResource(R.string.save)) }
+                                TextButton(
+                                    onClick = {
+                                        draft = committed
+                                        refusals = emptyList()
+                                    },
+                                ) { Text(stringResource(R.string.discard)) }
+                            }
+                        }
+                    }
+                }
+
+                // ---- The lock ----------------------------------------------------------------
+                item {
+                    Section(stringResource(R.string.section_lock)) {
+                        if (locked) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Outlined.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp),
                                 )
+                                Spacer(Modifier.size(S3))
+                                Text(
+                                    stringResource(R.string.lock_until, stamp(committed.lockedUntilMillis)),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
+                            Text(
+                                stringResource(R.string.lock_explain),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                stringResource(R.string.lock_honest),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            Text(
+                                stringResource(R.string.lock_prompt),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(S2))
+                            for ((labelRes, span) in lockChoices()) {
+                                TextButton(
+                                    onClick = {
+                                        val until = if (span < 0) endOfToday(now) else now + span
+                                        val proposed = committed.copy(lockedUntilMillis = until)
+                                        val verdict = SettingsGuard.check(committed, proposed, now)
+                                        if (verdict.allowed) {
+                                            prefs.saveSettings(proposed)
+                                            committed = proposed
+                                            draft = proposed
+                                            refusals = emptyList()
+                                            // A lock with the limits off would do nothing.
+                                            if (!serviceOn) {
+                                                serviceOn = true
+                                                prefs.setServiceWanted(true)
+                                                onStartService()
+                                            }
+                                        } else {
+                                            refusals = verdict.refusals
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = S6),
+                                ) {
+                                    Text(
+                                        stringResource(R.string.lock_for, stringResource(labelRes)),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         }
                     }
@@ -741,36 +805,6 @@ private fun PermissionRow(icon: ImageVector, label: String, note: String, onFix:
             )
         }
         TextButton(onClick = onFix) { Text(stringResource(R.string.perm_grant)) }
-    }
-}
-
-// Function that draws one app and whether it is watched.
-// Variables:
-// label is the app's own name.
-// checked says whether it is watched.
-// enabled is false when the lock forbids unwatching it.
-// onToggle is called with the wanted state.
-@Composable
-private fun AppRow(label: String, checked: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = S6)
-            .clip(MaterialTheme.shapes.medium)
-            .toggleable(value = checked, enabled = enabled, onValueChange = onToggle),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = checked, enabled = enabled, onCheckedChange = null)
-        Spacer(Modifier.size(S2))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
     }
 }
 

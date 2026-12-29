@@ -21,13 +21,13 @@ import kotlin.math.sqrt
 class DepthFieldTest {
 
     private val major = 1.0f
-    private val minor = 0.22f
+    private val minor = 0.08f   // what DepthBackdrop ships
 
     private fun placed(
         spin: Float = 0f,
         tilt: Float = 0f,
         camera: Float = 3.2f,
-        count: Int = 160,
+        count: Int = 190,
     ) = DepthField.project(
         points = DepthField.ring(count, major, minor),
         spinRadians = spin,
@@ -37,8 +37,8 @@ class DepthFieldTest {
         widthPx = 1080f,
         heightPx = 2400f,
         baseRadiusPx = 3f,
-        nearAlpha = 0.5f,
-        farAlpha = 0.05f,
+        nearAlpha = 1.0f,
+        farAlpha = 0.45f,
     )
 
     // ---- the ring itself ----------------------------------------------------------------
@@ -88,7 +88,7 @@ class DepthFieldTest {
 
     @Test
     fun `no point is lost in projection`() {
-        assertEquals(160, placed().size)
+        assertEquals(190, placed().size)
     }
 
     @Test
@@ -165,10 +165,11 @@ class DepthFieldTest {
         // The ring lies flat, so with no tilt it is seen edge on and reads as a shallow
         // band. Leaning it towards the viewer opens it until it is round. This is what
         // makes a scroll read as an object turning rather than as a picture zooming.
-        // Measured: 0.244 tall per wide at no tilt, 1.005 at a quarter turn.
+        // Measured with the tube the backdrop ships: 0.101 tall per wide at no tilt, 1.003 at
+        // a quarter turn.
         val edgeOn = placed(tilt = 0f)
         val faceOn = placed(tilt = (PI / 2).toFloat())
-        assertTrue("edge on is ${ratio(edgeOn)} tall per wide", ratio(edgeOn) < 0.30f)
+        assertTrue("edge on is ${ratio(edgeOn)} tall per wide", ratio(edgeOn) < 0.20f)
         assertTrue("face on is ${ratio(faceOn)} tall per wide", ratio(faceOn) > 0.90f)
     }
 
@@ -186,8 +187,8 @@ class DepthFieldTest {
     fun `the ring stays around the middle of the canvas`() {
         // Not exactly on the middle: perspective spreads the near half of the ring further
         // than the far half, so the drawn shape sits a little below centre. Measured over a
-        // sweep of every spin and tilt the backdrop uses, the worst case is 10px of 1080
-        // across and 96px of 2400 down. The point of the test is that it never wanders off
+        // sweep of every spin and tilt the backdrop uses, the worst case is 5px of 1080
+        // across and 77px of 2400 down. The point of the test is that it never wanders off
         // into a corner.
         for (spin in 0..7) {
             for (tilt in 0..5) {
