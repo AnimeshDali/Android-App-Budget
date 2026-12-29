@@ -9,11 +9,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        // The name the app had at first. Phones know it by this, so changing it would make a
+        // second app beside the first instead of an update to it.
         applicationId = "com.animeshdali.appbudget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.8.1"
     }
 
     // The key that makes one version install over the last. It is never in this repository:

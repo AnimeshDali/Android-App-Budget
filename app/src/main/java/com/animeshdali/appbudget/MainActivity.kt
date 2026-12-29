@@ -16,7 +16,7 @@ import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.service.BlockOverlay
 import com.animeshdali.appbudget.service.BudgetService
 import com.animeshdali.appbudget.ui.BudgetScreen
-import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
+import com.animeshdali.appbudget.ui.theme.DapheWatchTheme
 import com.animeshdali.appbudget.usage.UsageEventReader
 
 class MainActivity : ComponentActivity() {
@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
         prefs = Prefs(this)
 
         setContent {
-            AppBudgetTheme {
+            DapheWatchTheme {
                 BudgetScreen(
                     prefs = prefs,
                     hasUsageAccess = { UsageEventReader.hasUsageAccess(this) },

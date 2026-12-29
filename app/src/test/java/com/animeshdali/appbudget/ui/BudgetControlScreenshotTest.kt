@@ -23,7 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
+import com.animeshdali.appbudget.ui.theme.DapheWatchTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,7 +46,7 @@ class BudgetControlScreenshotTest {
     // name is the file the image is written to.
     private fun shoot(dark: Boolean, dailyMillis: Long, weeklyMillis: Long, name: String) {
         captureRoboImage("build/outputs/roborazzi/$name.png") {
-            AppBudgetTheme(darkTheme = dark) {
+            DapheWatchTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     Column(
                         modifier = Modifier

@@ -78,7 +78,7 @@ jobs:
             echo "::error::The signing secrets are missing, so this APK could not update an installed one."
             exit 1
           fi
-          export SIGNING_KEYSTORE="$RUNNER_TEMP/app-budget.p12"
+          export SIGNING_KEYSTORE="$RUNNER_TEMP/signing.p12"
           trap 'rm -f "$SIGNING_KEYSTORE"' EXIT
           printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$SIGNING_KEYSTORE"
           gradle :app:assembleRelease --no-daemon --stacktrace
@@ -103,7 +103,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: app-budget-apk
+          name: daphe-watch-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
@@ -132,7 +132,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          asset="app-budget-${version}.apk"
+          asset="daphe-watch-${version}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$asset"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $GITHUB_REF_NAME exists; replacing its APK."
@@ -140,7 +140,7 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" "$asset" \
               --repo "$GITHUB_REPOSITORY" \
-              --title "App Budget $version" \
+              --title "Daphe Watch $version" \
               --notes "Installable straight onto a phone from this page.
 
           Tap the .apk below. Android will ask you to allow installing from your browser.

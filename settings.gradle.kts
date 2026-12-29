@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "App Budget"
+rootProject.name = "Daphe Watch"
 include(":app")

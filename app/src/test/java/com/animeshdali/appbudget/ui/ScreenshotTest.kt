@@ -16,7 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
+import com.animeshdali.appbudget.ui.theme.DapheWatchTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.animeshdali.appbudget.usage.BlockDecision
 import com.animeshdali.appbudget.usage.BlockReason
@@ -68,7 +68,7 @@ class ScreenshotTest {
     @Test
     fun `the hero, with time left, dark`() {
         captureRoboImage("build/outputs/roborazzi/moment-dark.png") {
-            AppBudgetTheme(darkTheme = true) {
+            DapheWatchTheme(darkTheme = true) {
                 Moment(status = status(usedTodayMinutes = 11, usedWeekMinutes = 64), usageAccess = true)
             }
         }
@@ -77,7 +77,7 @@ class ScreenshotTest {
     @Test
     fun `the hero, with time left, light`() {
         captureRoboImage("build/outputs/roborazzi/moment-light.png") {
-            AppBudgetTheme(darkTheme = false) {
+            DapheWatchTheme(darkTheme = false) {
                 Moment(status = status(usedTodayMinutes = 11, usedWeekMinutes = 64), usageAccess = true)
             }
         }
@@ -86,7 +86,7 @@ class ScreenshotTest {
     @Test
     fun `the hero, out of time, dark`() {
         captureRoboImage("build/outputs/roborazzi/moment-out-of-time.png") {
-            AppBudgetTheme(darkTheme = true) {
+            DapheWatchTheme(darkTheme = true) {
                 Moment(status = status(usedTodayMinutes = 30, usedWeekMinutes = 171), usageAccess = true)
             }
         }
@@ -95,7 +95,7 @@ class ScreenshotTest {
     @Test
     fun `the hero, before usage access is granted, dark`() {
         captureRoboImage("build/outputs/roborazzi/moment-no-permission.png") {
-            AppBudgetTheme(darkTheme = true) {
+            DapheWatchTheme(darkTheme = true) {
                 Moment(status = null, usageAccess = false)
             }
         }
@@ -110,7 +110,7 @@ class ScreenshotTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = base.density, fontScale = 2f),
             ) {
-                AppBudgetTheme(darkTheme = true) {
+                DapheWatchTheme(darkTheme = true) {
                     Moment(status = status(usedTodayMinutes = 11, usedWeekMinutes = 64), usageAccess = true)
                 }
             }
