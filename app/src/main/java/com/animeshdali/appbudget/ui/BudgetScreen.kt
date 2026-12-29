@@ -86,8 +86,10 @@ private val S4 = 24.dp
 private val S5 = 32.dp
 private val S6 = 48.dp
 
-// The gauge, the one fixed-size graphic on the screen.
+// The gauge, the one fixed-size graphic on the screen. Both values are on the same
+// four-step grid as the spacing above.
 private val ARC = 72.dp
+private val ARC_STROKE = 12.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -623,7 +625,7 @@ private fun BudgetArc(fractionLeft: Float, track: Color, left: Color) {
             // read this too would say everything twice.
             .clearAndSetSemantics { },
     ) {
-        val stroke = 10.dp.toPx()
+        val stroke = ARC_STROKE.toPx()
         // The circle's centre sits at the bottom-right corner of the box, so the quarter
         // drawn here runs corner to corner and fills the square. Centring the circle in the
         // box instead would leave three quarters of it empty, which is what it looked like.
