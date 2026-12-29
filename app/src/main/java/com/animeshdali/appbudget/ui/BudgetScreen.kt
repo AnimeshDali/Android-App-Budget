@@ -27,9 +27,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -840,6 +840,10 @@ private fun PermissionRow(icon: ImageVector, label: String, note: String, onFix:
 // valueMillis is the current allowance; below zero means no limit.
 // maxMinutes is the far end of the slider.
 // onChange is called with the new allowance.
+// The slider's thumb and track slots are still marked experimental in this version of
+// Material. They are the only way to replace a track that renders as a broken control,
+// so the opt-in is deliberate and scoped to this one composable.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MinutesSlider(
     label: String,
