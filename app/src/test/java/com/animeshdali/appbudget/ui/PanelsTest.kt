@@ -15,19 +15,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
@@ -125,8 +132,8 @@ class PanelsTest {
         assertEquals(listOf("end", "start"), opened)
     }
 
-    @Test
-    fun `locking keeps a limit that was changed and not yet saved`() {
+    // Function that opens the app's real screen on settings of its own.
+    private fun open(): Prefs {
         val app = RuntimeEnvironment.getApplication()
         // Animations off, or the bird would never let the test be idle.
         Settings.Global.putFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
@@ -137,6 +144,41 @@ class PanelsTest {
                 BudgetScreen(prefs, { true }, { true }, {}, {}, {}, {}, {})
             }
         }
+        return prefs
+    }
+
+    @Test
+    fun `the menu opens, says who built the app, and shuts again`() {
+        open()
+        compose.onNodeWithText("Built by Animesh Dali").assertIsNotDisplayed()
+        compose.onNodeWithContentDescription("Open the menu").performClick()
+        settle()
+        compose.onNodeWithText("Built by Animesh Dali").performScrollTo().assertIsDisplayed()
+        Espresso.pressBack()
+        settle()
+        compose.onNodeWithText("Built by Animesh Dali").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun `the page says when nothing is blocked, and the menu's switch agrees with it`() {
+        val prefs = open()
+        val limits = compose.onNode(isToggleable() and hasText("Limits"))
+        limits.assertIsOff()
+        compose.onNodeWithText("Turn on").performClick()
+        settle()
+        assertEquals(true, prefs.isServiceWanted())
+        limits.assertIsOn()
+        compose.onNodeWithText("Turn on").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Open the menu").performClick()
+        settle()
+        limits.performClick()
+        settle()
+        assertEquals(false, prefs.isServiceWanted())
+    }
+
+    @Test
+    fun `locking keeps a limit that was changed and not yet saved`() {
+        val prefs = open()
         val page = compose.onNode(hasScrollToNodeAction())
 
         // Step 1: change the daily limit, and leave it unsaved.

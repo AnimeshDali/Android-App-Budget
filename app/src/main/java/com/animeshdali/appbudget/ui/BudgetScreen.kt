@@ -7,7 +7,10 @@
 // surface, and everything that is set once sits below it on the plain background.
 package com.animeshdali.appbudget.ui
 
+import android.content.Context
+import android.content.pm.PackageManager
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,26 +29,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +81,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -96,6 +102,7 @@ import com.animeshdali.appbudget.usage.BudgetStatusReader
 import com.animeshdali.appbudget.usage.SettingsGuard
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // How often the screen refreshes its figures while it is open.
 private const val REFRESH_MILLIS = 3_000L
@@ -206,6 +213,19 @@ fun BudgetScreen(
         }
     }
 
+    // Function that turns the limits on or off. On is always allowed, off is not while locked.
+    val setLimits: (Boolean) -> Unit = { wanted ->
+        if (wanted || SettingsGuard.mayStopService(committed, now)) {
+            serviceOn = wanted
+            prefs.setServiceWanted(wanted)
+            if (wanted) onStartService() else onStopService()
+        }
+    }
+
+    val menu = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    BackHandler(enabled = menu.isOpen) { scope.launch { menu.close() } }
+
     val listState = rememberLazyListState()
 
     // The part of the screen that belongs to the bird, less of it on a short screen, and
@@ -256,213 +276,171 @@ fun BudgetScreen(
     val permissionsMissing = !usageAccess || !overlayAccess
 
     CompositionLocalProvider(LocalSpeaker provides speaker) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
-            topBar = {
-                CenterAlignedTopAppBar(
-                    title = {
-                        Text(
-                            stringResource(R.string.screen_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
+        ModalNavigationDrawer(
+            drawerState = menu,
+            // It opens from its button. A sideways drag on the page is for the bird's pole and
+            // for the sliders. Once open, a drag shuts it.
+            gesturesEnabled = menu.isOpen,
+            drawerContent = {
+                SideMenu(
+                    limitsOn = serviceOn,
+                    mayChange = mayStop || !serviceOn,
+                    lockedUntil = if (locked) stamp(committed.lockedUntilMillis) else null,
+                    onLimits = setLimits,
+                    onBattery = onOpenBatterySettings,
+                    soundsOn = sounds,
+                    onSounds = {
+                        sounds = it
+                        prefs.setSoundsOn(it)
                     },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
+                    version = remember(context) { versionOf(context) },
                 )
             },
-        ) { inner ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(inner),
-            ) {
-                // The one moving thing on the screen. It stands above the page, watches the page
-                // come up over it, and ends up behind it.
-                RoosterBackdrop(
-                    scene = bird,
-                    stage = { width, height ->
-                        val edge = pageEdge(listState.layoutInfo, restingEdge)
-                        RoosterStage(
-                            width = width,
-                            height = height,
-                            stageHeight = restingEdge,
-                            edge = edge,
-                            scrolled = maxOf(scrolledPixels.floatValue, restingEdge - edge),
-                        )
-                    },
-                    mood = moodFor(status, serviceOn),
-                    modifier = Modifier.matchParentSize(),
-                )
-
-                LazyColumn(
-                    state = listState,
+        ) {
+            Scaffold(
+                containerColor = MaterialTheme.colorScheme.surface,
+                topBar = {
+                    CenterAlignedTopAppBar(
+                        title = {
+                            Text(
+                                stringResource(R.string.screen_title),
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(
+                                onClick = {
+                                    speaker.play(Noise.SOFT_TICK)
+                                    scope.launch { menu.open() }
+                                },
+                            ) {
+                                Icon(Icons.Outlined.Menu, contentDescription = stringResource(R.string.menu_open))
+                            }
+                        },
+                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    )
+                },
+            ) { inner ->
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .nestedScroll(scrollLink),
-                    contentPadding = PaddingValues(
-                        start = S3, end = S3, top = S2,
-                        // Room to scroll the last of the page out from under the save bar.
-                        bottom = if (dirty || refusals.isNotEmpty()) S6 * 3 else S6,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(S5),
+                        .padding(inner),
                 ) {
-                    // ---- The bird's stage, which holds nothing but the bird behind it ----------
-                    item {
-                        Spacer(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(stageHeight - S2 - S5)
-                                // Touching it is a joke and not a control, so it is not announced
-                                // to a screen reader. This element sits inside the page's margins
-                                // and moves with it, so say where that puts it on the canvas.
-                                .roosterTouch(bird) {
-                                    val info = listState.layoutInfo
-                                    val top = info.visibleItemsInfo.firstOrNull { it.index == 0 }?.offset ?: 0
-                                    Offset(margin, (top - info.viewportStartOffset).toFloat())
-                                }
-                                .clearAndSetSemantics { },
-                        )
-                    }
+                    // The one moving thing on the screen. It stands above the page, watches the page
+                    // come up over it, and ends up behind it.
+                    RoosterBackdrop(
+                        scene = bird,
+                        stage = { width, height ->
+                            val edge = pageEdge(listState.layoutInfo, restingEdge)
+                            RoosterStage(
+                                width = width,
+                                height = height,
+                                stageHeight = restingEdge,
+                                edge = edge,
+                                scrolled = maxOf(scrolledPixels.floatValue, restingEdge - edge),
+                            )
+                        },
+                        mood = moodFor(status, serviceOn),
+                        modifier = Modifier.matchParentSize(),
+                    )
 
-                    // ---- The moment ----------------------------------------------------------
-                    item { Moment(status = status, usageAccess = usageAccess) }
-
-                    // ---- The lock --------------------------------------------------------------
-                    item {
-                        LockButton(
-                            until = if (locked) stamp(committed.lockedUntilMillis) else null,
-                            onClick = { askingLock = true },
-                        )
-                    }
-
-                    // ---- Permissions, shown only when one is missing --------------------------
-                    if (permissionsMissing) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(scrollLink),
+                        contentPadding = PaddingValues(
+                            start = S3, end = S3, top = S2,
+                            // Room to scroll the last of the page out from under the save bar.
+                            bottom = if (dirty || refusals.isNotEmpty()) S6 * 3 else S6,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(S5),
+                    ) {
+                        // ---- The bird's stage, which holds nothing but the bird behind it ----------
                         item {
-                            Section(stringResource(R.string.section_permissions)) {
-                                if (!usageAccess) {
-                                    PermissionRow(
-                                        icon = Icons.Outlined.Warning,
-                                        label = stringResource(R.string.perm_usage),
-                                        note = stringResource(R.string.perm_usage_why),
-                                        onFix = onOpenUsageAccessSettings,
-                                    )
-                                }
-                                if (!overlayAccess) {
-                                    PermissionRow(
-                                        icon = Icons.Outlined.Warning,
-                                        label = stringResource(R.string.perm_overlay),
-                                        note = stringResource(R.string.perm_overlay_why),
-                                        onFix = onOpenOverlaySettings,
-                                    )
-                                }
-                            }
+                            Spacer(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(stageHeight - S2 - S5)
+                                    // Touching it is a joke and not a control, so it is not announced
+                                    // to a screen reader. This element sits inside the page's margins
+                                    // and moves with it, so say where that puts it on the canvas.
+                                    .roosterTouch(bird) {
+                                        val info = listState.layoutInfo
+                                        val top = info.visibleItemsInfo.firstOrNull { it.index == 0 }?.offset ?: 0
+                                        Offset(margin, (top - info.viewportStartOffset).toFloat())
+                                    }
+                                    .clearAndSetSemantics { },
+                            )
                         }
-                    }                    // ---- The hours ------------------------------------------------------------
-                    item {
-                        ClockButtons(
-                            start = clockText(draft.windowStartMinuteOfDay),
-                            end = clockText(draft.windowEndMinuteOfDay),
-                            onPickStart = { pickingStart = true },
-                            onPickEnd = { pickingEnd = true },
-                        )
-                    }
 
-                    // ---- The blocked apps -------------------------------------------------------
-                    item {
-                        BlockedAppsButton(
-                            // In the order of their names, so the icons do not shuffle about.
-                            chosen = remember(apps, draft.watchedPackages) {
-                                apps.filter { it.packageName in draft.watchedPackages }
-                                    .sortedBy { it.label.lowercase() }
-                                    .map { it.packageName }
-                            },
-                            onClick = { choosingApps = true },
-                        )
-                    }
+                        // ---- The moment ----------------------------------------------------------
+                        item { Moment(status = status, usageAccess = usageAccess) }
 
-                    // ---- Sounds ----------------------------------------------------------------
-                    item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = S6)
-                                .toggleable(value = sounds, role = Role.Switch) {
-                                    sounds = it
-                                    prefs.setSoundsOn(it)
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.sounds), style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    stringResource(R.string.sounds_note),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            // The whole row is the switch, so this one only shows its state.
-                            Switch(checked = sounds, onCheckedChange = null)
+                        // ---- The lock --------------------------------------------------------------
+                        item {
+                            LockButton(
+                                until = if (locked) stamp(committed.lockedUntilMillis) else null,
+                                onClick = { askingLock = true },
+                            )
                         }
-                    }
 
-                    // ---- Limits ---------------------------------------------------------------
-                    item {
-                        Section(stringResource(R.string.section_limits)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = S6),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        stringResource(
-                                            if (serviceOn) R.string.limits_running else R.string.limits_off,
-                                        ),
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    if (locked && serviceOn) {
-                                        Text(
-                                            stringResource(R.string.lock_until, stamp(committed.lockedUntilMillis)),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // ---- A notice while nothing is being blocked ------------------------------
+                        // The switch is in the menu, where its being off would go unseen.
+                        if (!serviceOn) {
+                            item { LimitsOffNotice(onTurnOn = { setLimits(true) }) }
+                        }
+
+                        // ---- Permissions, shown only when one is missing --------------------------
+                        if (permissionsMissing) {
+                            item {
+                                Section(stringResource(R.string.section_permissions)) {
+                                    if (!usageAccess) {
+                                        PermissionRow(
+                                            icon = Icons.Outlined.Warning,
+                                            label = stringResource(R.string.perm_usage),
+                                            note = stringResource(R.string.perm_usage_why),
+                                            onFix = onOpenUsageAccessSettings,
+                                        )
+                                    }
+                                    if (!overlayAccess) {
+                                        PermissionRow(
+                                            icon = Icons.Outlined.Warning,
+                                            label = stringResource(R.string.perm_overlay),
+                                            note = stringResource(R.string.perm_overlay_why),
+                                            onFix = onOpenOverlaySettings,
                                         )
                                     }
                                 }
-                                Switch(
-                                    checked = serviceOn,
-                                    // Switching on is always allowed; switching off may not be.
-                                    enabled = mayStop || !serviceOn,
-                                    onCheckedChange = { wanted ->
-                                        if (wanted || mayStop) {
-                                            serviceOn = wanted
-                                            prefs.setServiceWanted(wanted)
-                                            if (wanted) onStartService() else onStopService()
-                                        }
-                                    },
-                                )
                             }
+                        }                    // ---- The hours ------------------------------------------------------------
+                        item {
+                            ClockButtons(
+                                start = clockText(draft.windowStartMinuteOfDay),
+                                end = clockText(draft.windowEndMinuteOfDay),
+                                onPickStart = { pickingStart = true },
+                                onPickEnd = { pickingEnd = true },
+                            )
+                        }
 
-                            // Advice, not a permission. The limits work without it, but on several
-                            // makes of phone Android kills the service unless the app is exempt.
-                            if (serviceOn) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = S6),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        stringResource(R.string.perm_battery_why),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    TextButton(onClick = onOpenBatterySettings) {
-                                        Text(stringResource(R.string.perm_battery_open))
-                                    }
-                                }
-                            }
+                        // ---- The blocked apps -------------------------------------------------------
+                        item {
+                            BlockedAppsButton(
+                                // In the order of their names, so the icons do not shuffle about.
+                                chosen = remember(apps, draft.watchedPackages) {
+                                    apps.filter { it.packageName in draft.watchedPackages }
+                                        .sortedBy { it.label.lowercase() }
+                                        .map { it.packageName }
+                                },
+                                onClick = { choosingApps = true },
+                            )
+                        }
 
+                        // ---- How long -------------------------------------------------------------
+                        item {
                             Column(verticalArrangement = Arrangement.spacedBy(S3)) {
                                 MinutesSlider(
                                     label = stringResource(R.string.daily_limit),
@@ -489,85 +467,85 @@ fun BudgetScreen(
                             }
                         }
                     }
-                }
 
-                // ---- Saving, shown only when there is something to save -------------------------
-                if (dirty || refusals.isNotEmpty()) {
-                    SaveBar(
-                        refusals = refusals,
-                        onSave = {
-                            val verdict = SettingsGuard.check(committed, draft, System.currentTimeMillis())
-                            if (verdict.allowed) {
-                                prefs.saveSettings(draft)
-                                committed = draft
+                    // ---- Saving, shown only when there is something to save -------------------------
+                    if (dirty || refusals.isNotEmpty()) {
+                        SaveBar(
+                            refusals = refusals,
+                            onSave = {
+                                val verdict = SettingsGuard.check(committed, draft, System.currentTimeMillis())
+                                if (verdict.allowed) {
+                                    prefs.saveSettings(draft)
+                                    committed = draft
+                                    refusals = emptyList()
+                                } else {
+                                    refusals = verdict.refusals
+                                }
+                            },
+                            onDiscard = {
+                                draft = committed
                                 refusals = emptyList()
-                            } else {
-                                refusals = verdict.refusals
-                            }
-                        },
-                        onDiscard = {
-                            draft = committed
-                            refusals = emptyList()
-                        },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
-                }
+                            },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
 
-                // The questions sit beside the list rather than inside it, so one is never a row
-                // that can scroll away under its own keyboard.
-                if (askingLock) {
-                    Dialog(onDismissRequest = { askingLock = false }, properties = WIDE) {
-                        LockPanel(
-                            endOf = { span -> stamp(lockEnd(now, span)) },
-                            onLock = { span ->
-                                askingLock = false
-                                applyLock(span)
-                            },
-                            onDismiss = { askingLock = false },
-                        )
-                    }
-                }
-                if (choosingApps) {
-                    Dialog(onDismissRequest = { choosingApps = false }, properties = WIDE) {
-                        BlockedAppsPanel(
-                            apps = apps,
-                            chosen = draft.watchedPackages,
-                            // One added since the lock began, and not yet saved, can still go.
-                            kept = if (locked) committed.watchedPackages else emptySet(),
-                            onToggle = { name, want ->
-                                val now = draft.watchedPackages
-                                draft = draft.copy(watchedPackages = if (want) now + name else now - name)
-                            },
-                            onDone = { choosingApps = false },
-                        )
-                    }
-                }
-                if (pickingStart) {
-                    TimeDialog(
-                        title = stringResource(R.string.window_start_title),
-                        minuteOfDay = draft.windowStartMinuteOfDay,
-                        onDismiss = { pickingStart = false },
-                        onPick = {
-                            draft = draft.withWindowStart(it)
-                            pickingStart = false
-                        },
-                    )
-                }
-                if (pickingEnd) {
-                    TimeDialog(
-                        title = stringResource(R.string.window_end_title),
-                        // Midnight at the end of a window is stored as the whole day, which no
-                        // clock can show, so the picker opens at 00:00 and reads 00:00 back as
-                        // the end of the day rather than its start.
-                        minuteOfDay = draft.windowEndMinuteOfDay % MINUTES_IN_DAY,
-                        onDismiss = { pickingEnd = false },
-                        onPick = { picked ->
-                            draft = draft.withWindowEnd(
-                                if (picked == 0) MINUTES_IN_DAY else picked,
+                    // The questions sit beside the list rather than inside it, so one is never a row
+                    // that can scroll away under its own keyboard.
+                    if (askingLock) {
+                        Dialog(onDismissRequest = { askingLock = false }, properties = WIDE) {
+                            LockPanel(
+                                endOf = { span -> stamp(lockEnd(now, span)) },
+                                onLock = { span ->
+                                    askingLock = false
+                                    applyLock(span)
+                                },
+                                onDismiss = { askingLock = false },
                             )
-                            pickingEnd = false
-                        },
-                    )
+                        }
+                    }
+                    if (choosingApps) {
+                        Dialog(onDismissRequest = { choosingApps = false }, properties = WIDE) {
+                            BlockedAppsPanel(
+                                apps = apps,
+                                chosen = draft.watchedPackages,
+                                // One added since the lock began, and not yet saved, can still go.
+                                kept = if (locked) committed.watchedPackages else emptySet(),
+                                onToggle = { name, want ->
+                                    val now = draft.watchedPackages
+                                    draft = draft.copy(watchedPackages = if (want) now + name else now - name)
+                                },
+                                onDone = { choosingApps = false },
+                            )
+                        }
+                    }
+                    if (pickingStart) {
+                        TimeDialog(
+                            title = stringResource(R.string.window_start_title),
+                            minuteOfDay = draft.windowStartMinuteOfDay,
+                            onDismiss = { pickingStart = false },
+                            onPick = {
+                                draft = draft.withWindowStart(it)
+                                pickingStart = false
+                            },
+                        )
+                    }
+                    if (pickingEnd) {
+                        TimeDialog(
+                            title = stringResource(R.string.window_end_title),
+                            // Midnight at the end of a window is stored as the whole day, which no
+                            // clock can show, so the picker opens at 00:00 and reads 00:00 back as
+                            // the end of the day rather than its start.
+                            minuteOfDay = draft.windowEndMinuteOfDay % MINUTES_IN_DAY,
+                            onDismiss = { pickingEnd = false },
+                            onPick = { picked ->
+                                draft = draft.withWindowEnd(
+                                    if (picked == 0) MINUTES_IN_DAY else picked,
+                                )
+                                pickingEnd = false
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -807,6 +785,27 @@ private fun Section(title: String, content: @Composable () -> Unit) {
         )
         Spacer(Modifier.height(S1))
         content()
+    }
+}
+
+// Function that says nothing is being blocked, and offers to change that.
+// Variables:
+// onTurnOn starts the limits.
+@Composable
+internal fun LimitsOffNotice(onTurnOn: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(S2),
+    ) {
+        Text(
+            stringResource(R.string.limits_off_notice),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onTurnOn, modifier = Modifier.heightIn(min = S6)) {
+            Text(stringResource(R.string.limits_turn_on))
+        }
     }
 }
 
@@ -1113,6 +1112,14 @@ private fun moodFor(status: BudgetStatus?, running: Boolean): RoosterMood {
     val weekly = status.decision.weeklyRemainingMillis
     val spent = (daily != null && daily <= 0L) || (weekly != null && weekly <= 0L)
     return if (spent) RoosterMood.STARING else RoosterMood.AWAKE
+}
+
+// Function that reads the app's own version number from the phone.
+// Returns it, or null when the phone will not say.
+private fun versionOf(context: Context): String? = try {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName
+} catch (e: PackageManager.NameNotFoundException) {
+    null
 }
 
 // Function that works out when a lock would end.

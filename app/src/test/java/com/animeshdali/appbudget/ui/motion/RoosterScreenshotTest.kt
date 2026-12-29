@@ -123,7 +123,7 @@ class RoosterScreenshotTest {
 
     // Function that draws the app's real screen, with the limits running all day so that what
     // it shows does not depend on when the test is run.
-    private fun screen(name: String, dark: Boolean, fontScale: Float = 1f) {
+    private fun screen(name: String, dark: Boolean, fontScale: Float = 1f, running: Boolean = true) {
         val prefs = Prefs(context)
         prefs.saveSettings(
             BudgetSettings(
@@ -134,7 +134,7 @@ class RoosterScreenshotTest {
                 windowEndMinuteOfDay = 24 * 60,
             ),
         )
-        prefs.setServiceWanted(true)
+        prefs.setServiceWanted(running)
         captureRoboImage("build/outputs/roborazzi/screen-$name.png") {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, fontScale)) {
@@ -158,6 +158,10 @@ class RoosterScreenshotTest {
     fun `the whole screen, dark`() = screen("dark", true)
 
     @Test
+    @Config(qualifiers = "w411dp-h1300dp-xhdpi")
+    fun `the whole page with the limits off`() = screen("off", true, running = false)
+
+    @Test
     fun `the whole screen, light`() = screen("light", false)
 
     @Test
@@ -165,7 +169,7 @@ class RoosterScreenshotTest {
 
     // Taller than any phone, so that every section of the page is in one picture.
     @Test
-    @Config(qualifiers = "w411dp-h1700dp-xhdpi")
+    @Config(qualifiers = "w411dp-h1300dp-xhdpi")
     fun `the whole page, end to end`() = screen("full-page", true)
 
     @Test

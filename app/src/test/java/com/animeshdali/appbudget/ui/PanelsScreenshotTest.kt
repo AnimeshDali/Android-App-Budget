@@ -99,4 +99,17 @@ class PanelsScreenshotTest {
     fun `the save bar, turned down`() = shoot("save") {
         Column { SaveBar(listOf("The window cannot end earlier while the lock is on"), {}, {}); Text("") }
     }
+
+    @Composable
+    private fun Menu(on: Boolean, until: String?) =
+        SideMenu(on, mayChange = until == null, lockedUntil = until, {}, {}, soundsOn = true, onSounds = {}, version = "0.8.0")
+
+    @Test
+    fun `the menu`() = shoot("menu") { Menu(on = false, until = null) }
+
+    @Test
+    fun `the menu while locked, light`() = shoot("menu-locked-light", dark = false) { Menu(on = true, until = "2027-01-05 11:20") }
+
+    @Test
+    fun `the menu at the largest font setting`() = shoot("menu-large-font", fontScale = 2f) { Menu(on = true, until = null) }
 }
