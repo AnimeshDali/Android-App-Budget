@@ -59,14 +59,51 @@ jobs:
           path: app/build/outputs/roborazzi/
           if-no-files-found: warn
 
-      - name: Build the debug APK
+      # A pull request may come from a fork, which is not given the signing key, so it only
+      # has to compile.
+      - name: Check that it builds
+        if: github.event_name == 'pull_request'
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
+      # Everything else is the real thing: a release build, which Android runs faster than a
+      # debug one, signed with the one key that lets a new version install over the last.
+      - name: Build and sign the APK
+        if: github.event_name != 'pull_request'
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ] || [ -z "$SIGNING_PASSWORD" ]; then
+            echo "::error::The signing secrets are missing, so this APK could not update an installed one."
+            exit 1
+          fi
+          export SIGNING_KEYSTORE="$RUNNER_TEMP/app-budget.p12"
+          trap 'rm -f "$SIGNING_KEYSTORE"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$SIGNING_KEYSTORE"
+          gradle :app:assembleRelease --no-daemon --stacktrace
+
+      # An APK signed with any other key would be refused by every phone that already has the
+      # app. The fingerprint is public: it can be read out of any copy of the APK.
+      - name: Check it is signed with the right key
+        if: github.event_name != 'pull_request'
+        env:
+          EXPECTED: f2d4471d5f30d7413f6bc51449f7e31bea8fe6ec615304c29f1cd1c20dcd5c3b
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          found=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          echo "found $found"
+          if [ "$found" != "$EXPECTED" ]; then
+            echo "::error::The APK is not signed with the expected key."
+            exit 1
+          fi
+
       - name: Upload the APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: app-budget-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: app-budget-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
       # A tag that does not match versionName would ship an APK reporting a different
@@ -94,8 +131,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          asset="app-budget-${version}-debug.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$asset"
+          asset="app-budget-${version}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$asset"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $GITHUB_REF_NAME exists; replacing its APK."
             gh release upload "$GITHUB_REF_NAME" "$asset" --repo "$GITHUB_REPOSITORY" --clobber
@@ -103,7 +140,7 @@ jobs:
             gh release create "$GITHUB_REF_NAME" "$asset" \
               --repo "$GITHUB_REPOSITORY" \
               --title "App Budget $version" \
-              --notes "Debug build, installable straight onto a phone from this page.
+              --notes "Installable straight onto a phone from this page.
 
           Tap the .apk below. Android will ask you to allow installing from your browser.
           Then open the app and grant the two permissions it lists: usage access, and

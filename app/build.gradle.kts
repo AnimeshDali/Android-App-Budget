@@ -12,15 +12,31 @@ android {
         applicationId = "com.animeshdali.appbudget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
+    }
+
+    // The key that makes one version install over the last. It is never in this repository:
+    // CI writes it out from an encrypted secret and says where in SIGNING_KEYSTORE. Without
+    // it, assembleRelease still works and makes an unsigned APK.
+    val keystore = System.getenv("SIGNING_KEYSTORE")
+    signingConfigs {
+        if (!keystore.isNullOrBlank()) {
+            create("published") {
+                storeFile = file(keystore)
+                storeType = "PKCS12"
+                storePassword = System.getenv("SIGNING_PASSWORD")
+                keyAlias = "appbudget"
+                keyPassword = System.getenv("SIGNING_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // The release build is left unminified so the only difference between
-            // what CI builds and what you install is the signing key.
+            // Left unminified, so that a crash report still names the real code.
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("published")
         }
     }
 
@@ -61,6 +77,7 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)

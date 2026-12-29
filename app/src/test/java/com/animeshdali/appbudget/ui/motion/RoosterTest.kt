@@ -118,6 +118,39 @@ class RoosterTest {
     }
 
     @Test
+    fun `the head is where it says it is, and a touch there finds it`() {
+        val r = built(RoosterPose(headRoll = 0f, headYaw = -0.3f))
+        assertTrue(r.headAtY < 800f - 1.3f * 300f)
+        // Straight below the head is neck, then body. Far away is nothing.
+        assertEquals(RoosterPart.NECK, r.partAt(r.headAtX, r.headAtY + 0.42f * 300f, 0f))
+        assertEquals(RoosterPart.BODY, r.partAt(500f, 800f - 0.45f * 300f, 0f))
+        assertEquals(null, r.partAt(-900f, -900f, 40f))
+    }
+
+    @Test
+    fun `an eye can be found where its white is drawn, in every turn of the head`() {
+        val r = Rooster(paint)
+        for (headYaw in listOf(-1.4f, -1f, -0.5f)) {
+            r.build(RoosterPose(headYaw = headYaw, headRoll = 0f), frame)
+            val found = HashSet<RoosterPart?>()
+            for (i in 0 until r.triangles * 3) {
+                // The pupils are the only things painted in this colour.
+                if (r.colours[i] == paint.eyeDark) found += r.partAt(r.corners[i * 2], r.corners[i * 2 + 1], 0f)
+            }
+            assertEquals("$headYaw", setOf(RoosterPart.NEAR_EYE, RoosterPart.FAR_EYE), found)
+        }
+    }
+
+    @Test
+    fun `slack lets a near miss count, and only a near one`() {
+        val r = built()
+        var x = r.headAtX
+        while (r.partAt(x, r.headAtY, 0f) != null) x += 1f
+        assertTrue(r.partAt(x + 10f, r.headAtY, 20f) != null)
+        assertEquals(null, r.partAt(x + 40f, r.headAtY, 20f))
+    }
+
+    @Test
     fun `the quick sine agrees with the exact one`() {
         var a = -20f
         while (a < 20f) {

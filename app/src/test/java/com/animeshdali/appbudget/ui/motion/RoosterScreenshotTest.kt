@@ -61,13 +61,13 @@ class RoosterScreenshotTest {
                     val density = LocalDensity.current.density
                     Box(Modifier.fillMaxSize()) {
                         RoosterBackdrop(
+                            scene = rememberRoosterScene(squeaks = false),
                             stage = { w, h ->
                                 val s = 232 * density
                                 val gone = scrolledDp * density
                                 RoosterStage(w, h, s, maxOf(0f, s - gone), gone)
                             },
                             mood = mood,
-                            taps = 0,
                             modifier = Modifier.matchParentSize(),
                         )
                         Column(

@@ -101,6 +101,14 @@ class Prefs(context: Context) {
         sp.edit().putBoolean(KEY_SERVICE_WANTED, wanted).apply()
     }
 
+    // Whether the bird makes a noise when it is touched. It has nothing to do with the
+    // limits, so the lock does not cover it.
+    fun birdSqueaks(): Boolean = sp.getBoolean(KEY_BIRD_SQUEAKS, true)
+
+    fun setBirdSqueaks(wanted: Boolean) {
+        sp.edit().putBoolean(KEY_BIRD_SQUEAKS, wanted).apply()
+    }
+
     companion object {
         private const val FILE_NAME = "app_budget_prefs"
         private const val KEY_WATCHED = "watched_packages"
@@ -111,6 +119,7 @@ class Prefs(context: Context) {
         private const val KEY_WEEK_MONDAY = "week_starts_monday"
         private const val KEY_LOCKED_UNTIL = "locked_until_millis"
         private const val KEY_SERVICE_WANTED = "service_wanted"
+        private const val KEY_BIRD_SQUEAKS = "bird_squeaks"
         private const val KEY_LEDGER_PREFIX = "day_total_"
 
         // The two apps the user named, pre-filled so the app is useful before any setup.

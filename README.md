@@ -19,6 +19,10 @@ blocking panel over them once the budget is spent.
   limits can be made stricter but never looser, apps can be added to the list but not taken
   off, the window can widen but not narrow, and the lock cannot be cut short.
 
+- **A rooster.** It watches your finger, minds being poked in the eye, likes having its
+  neck stroked, and will turn its back on you if you keep at it. The squeak can be switched
+  off.
+
 ## Installing it
 
 No Android Studio needed. Open this on the phone itself:
@@ -30,6 +34,9 @@ No Android Studio needed. Open this on the phone itself:
 3. Open the app and grant the two permissions it lists, **usage access** and **drawing over
    other apps**. Neither has a pop-up, so the app links to the Settings page for each.
 4. Set your limits, press **Save**, then pick a lock length.
+
+From 0.7.0 on, a new version installs over the old one and keeps your settings. Version 0.6.0
+and earlier have to be uninstalled first, which clears them.
 
 Every push also builds an APK in the **Actions** tab, but those are zipped and only
 downloadable while signed in to GitHub.

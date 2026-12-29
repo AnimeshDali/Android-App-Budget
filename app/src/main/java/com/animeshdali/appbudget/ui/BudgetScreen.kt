@@ -10,7 +10,6 @@ package com.animeshdali.appbudget.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +56,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -79,6 +77,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -88,6 +87,8 @@ import com.animeshdali.appbudget.ui.apps.AppWheel
 import com.animeshdali.appbudget.ui.motion.RoosterBackdrop
 import com.animeshdali.appbudget.ui.motion.RoosterMood
 import com.animeshdali.appbudget.ui.motion.RoosterStage
+import com.animeshdali.appbudget.ui.motion.rememberRoosterScene
+import com.animeshdali.appbudget.ui.motion.roosterTouch
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.BudgetStatus
 import com.animeshdali.appbudget.usage.BudgetStatusReader
@@ -206,7 +207,9 @@ fun BudgetScreen(
     val stageHeight = minOf(STAGE, (LocalConfiguration.current.screenHeightDp * STAGE_SHARE).dp)
         .coerceAtLeast(S2 + S5)
     val restingEdge = with(LocalDensity.current) { stageHeight.toPx() }
-    var taps by remember { mutableIntStateOf(0) }
+    val margin = with(LocalDensity.current) { S3.toPx() }
+    var squeaks by remember { mutableStateOf(prefs.birdSqueaks()) }
+    val bird = rememberRoosterScene(squeaks = squeaks)
 
     // How far the screen has been scrolled, in pixels, counted as it happens. The backdrop
     // is the only thing that reads it, and it reads it outside composition, so scrolling
@@ -273,6 +276,7 @@ fun BudgetScreen(
             // The one moving thing on the screen. It stands above the page, watches the page
             // come up over it, and ends up behind it.
             RoosterBackdrop(
+                scene = bird,
                 stage = { width, height ->
                     val edge = pageEdge(listState.layoutInfo, restingEdge)
                     RoosterStage(
@@ -284,7 +288,6 @@ fun BudgetScreen(
                     )
                 },
                 mood = moodFor(status, serviceOn),
-                taps = taps,
                 modifier = Modifier.matchParentSize(),
             )
 
@@ -304,12 +307,14 @@ fun BudgetScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(stageHeight - S2 - S5)
-                            // Tapping it is a joke and not a control, so it is not announced
-                            // to a screen reader and shows no ripple.
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) { taps++ }
+                            // Touching it is a joke and not a control, so it is not announced
+                            // to a screen reader. This element sits inside the page's margins
+                            // and moves with it, so say where that puts it on the canvas.
+                            .roosterTouch(bird) {
+                                val info = listState.layoutInfo
+                                val top = info.visibleItemsInfo.firstOrNull { it.index == 0 }?.offset ?: 0
+                                Offset(margin, (top - info.viewportStartOffset).toFloat())
+                            }
                             .clearAndSetSemantics { },
                     )
                 }
@@ -600,6 +605,36 @@ fun BudgetScreen(
                                     applyLock(span)
                                 }
                             }
+                        }
+                    }
+                }
+
+                // ---- The bird --------------------------------------------------------------
+                item {
+                    Section(stringResource(R.string.section_bird)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = S6)
+                                .toggleable(value = squeaks, role = Role.Switch) {
+                                    squeaks = it
+                                    prefs.setBirdSqueaks(it)
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.bird_squeaks),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    stringResource(R.string.bird_squeaks_note),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            // The whole row is the switch, so this one only shows its state.
+                            Switch(checked = squeaks, onCheckedChange = null)
                         }
                     }
                 }

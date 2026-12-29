@@ -1,15 +1,16 @@
 // Draws the rooster behind the page and keeps it moving, and draws it alone on a plain view.
-// Input  is where the page is, the bird's mood, and a count of taps on it.
+// Input  is where the page is, the bird's mood, and what it feels through its RoosterScene.
 // Output is a canvas behind whatever is put on top of it.
 //
-// The shape is in Rooster.kt, the movement in RoosterMotion.kt and the placing in
-// RoosterStage.kt. This file only connects them to the phone.
+// The shape is in Rooster.kt, the movement in RoosterMotion.kt, the placing in
+// RoosterStage.kt and the touching in RoosterTouch.kt. This file only draws them.
 //
 // The triangles go to the graphics chip in one call. It can only draw them from Android 10,
 // so an older phone gets the bird standing still, painted into a half-size picture instead.
 //
 // Usage: from Compose, inside a Box, before the page
-//   RoosterBackdrop(stage = { width, height -> RoosterStage(...) }, mood = mood, taps = taps,
+//   val scene = rememberRoosterScene(squeaks = true)
+//   RoosterBackdrop(scene, stage = { width, height -> RoosterStage(...) }, mood = mood,
 //       modifier = Modifier.matchParentSize())
 // Usage: from a plain window
 //   RoosterView(context, RoosterMood.STARING)
@@ -25,6 +26,7 @@ import android.provider.Settings
 import android.view.View
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,11 +34,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.animeshdali.appbudget.ui.theme.BirdInk
 import com.animeshdali.appbudget.ui.theme.BodyShade
 import com.animeshdali.appbudget.ui.theme.BodyWarm
@@ -133,43 +139,136 @@ private class RoosterPainter {
     }
 }
 
-// What the moving bird has to remember between frames.
-private class RoosterScene {
-    val painter = RoosterPainter()
+// One bird: how it was last drawn, how it is moving, and what it can feel. Everything here
+// is used from the main thread only.
+internal class RoosterScene(context: Context) {
+    internal val rooster get() = painter.rooster
+    private val painter = RoosterPainter()
     val motion = RoosterMotion()
+    val speaker = RoosterSpeaker(context)
+    val balance = RoosterBalance(context) { lean = it }
+
     var width = 0f
     var height = 0f
     var clock = 0.0
     var scrolled = 0f
     var speed = 0f
-    var taps = 0
+
+    // Whether it makes a noise, and whether it moves at all.
+    var squeaks = true
+    var still = false
+
+    // The part most recently tapped, or null when that was beside the bird.
+    var lastTapped: RoosterPart? = null
+        private set
+
+    private var finger: Offset? = null
+    private var stroking = false
+    private var pull: Float? = null
+    private var lean = 0f
+
+    // Function that says what the bird feels now, in its own units.
+    fun senses(): RoosterSenses {
+        val at = finger
+        val unit = rooster.unit
+        if (at == null || unit <= 0f) return RoosterSenses(lean = lean)
+        return RoosterSenses(
+            watching = true,
+            lookX = (at.x - rooster.headAtX) / unit,
+            lookY = (rooster.headAtY - at.y) / unit,
+            petting = stroking,
+            pull = pull?.div(unit),
+            lean = lean,
+        )
+    }
+
+    fun draw(canvas: Canvas, pose: RoosterPose, at: RoosterStage) {
+        rooster.build(pose, at.frame())
+        painter.draw(canvas, width, height, at.edge, at.wash)
+    }
+
+    fun partAt(at: Offset, slack: Float): RoosterPart? = rooster.partAt(at.x, at.y, slack)
+
+    fun look(at: Offset) {
+        finger = at
+    }
+
+    fun stroke() {
+        stroking = true
+    }
+
+    fun pull(pixels: Float) {
+        pull = pixels
+    }
+
+    fun tap(part: RoosterPart?) {
+        lastTapped = part
+        // GUARD: standing still, nothing ever moves its patience on, so a poke that wore it
+        // out would leave it sulking for good. There it only makes its noise.
+        val noise = (if (still) part?.let { RoosterNoise.SQUEAK } else motion.poke(part)) ?: return
+        if (squeaks) speaker.play(noise)
+    }
+
+    // Function that ends a touch. A pole pulled well over squeaks as it springs back.
+    fun letGo() {
+        val far = pull?.div(rooster.unit.coerceAtLeast(1f)) ?: 0f
+        if (squeaks && !motion.sulking && kotlin.math.abs(far) > 0.35f) speaker.play(RoosterNoise.SQUEAK)
+        finger = null
+        stroking = false
+        pull = null
+    }
+}
+
+// Function that makes the bird and looks after what it borrows from the phone: the
+// loudspeaker, and the gravity sensor, which runs only while the app is on the screen.
+// Variables:
+// squeaks says whether it makes a noise when touched.
+@Composable
+internal fun rememberRoosterScene(squeaks: Boolean): RoosterScene {
+    val context = LocalContext.current
+    val scene = remember(context) { RoosterScene(context.applicationContext) }
+    scene.squeaks = squeaks
+    scene.still = motionIsOff() || !CHIP_DRAWS_TRIANGLES
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(scene, scene.still, lifecycle) {
+        val watcher = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> if (!scene.still) scene.balance.start()
+                Lifecycle.Event.ON_PAUSE -> scene.balance.stop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(watcher)
+        onDispose {
+            lifecycle.removeObserver(watcher)
+            scene.balance.stop()
+        }
+    }
+    DisposableEffect(scene) { onDispose { scene.speaker.close() } }
+    return scene
 }
 
 // Function that draws the bird behind a page.
 // Variables:
+// scene is the bird, from rememberRoosterScene.
 // stage says where everything is, given the width and height of the canvas. It is called
 //   while drawing, so scrolling redraws the bird without rebuilding the page.
 // mood is what the bird makes of the budget.
-// taps is how many times it has been tapped. Each new one startles it.
 // modifier is the usual.
 @Composable
 internal fun RoosterBackdrop(
+    scene: RoosterScene,
     stage: (Float, Float) -> RoosterStage,
     mood: RoosterMood,
-    taps: Int,
     modifier: Modifier = Modifier,
 ) {
-    val scene = remember { RoosterScene() }
     val where by rememberUpdatedState(stage)
-    val still = motionIsOff() || !CHIP_DRAWS_TRIANGLES
+    val still = scene.still
     val pose = remember { mutableStateOf<RoosterPose?>(null) }
 
     if (!still) {
-        LaunchedEffect(scene, mood, taps) {
-            if (taps != scene.taps) {
-                scene.taps = taps
-                scene.motion.startle()
-            }
+        LaunchedEffect(scene, mood) {
             var last = 0L
             while (true) {
                 withFrameNanos { now ->
@@ -180,7 +279,9 @@ internal fun RoosterBackdrop(
                     }
                     val at = where(scene.width, scene.height)
                     val moved = at.scrolled != scene.scrolled
-                    if (!moved && !scene.motion.busy && now - last < CALM_NANOS) return@withFrameNanos
+                    val senses = scene.senses()
+                    val calm = !moved && !scene.motion.busy && !senses.watching
+                    if (calm && now - last < CALM_NANOS) return@withFrameNanos
 
                     val seconds = (now - last) / 1e9f
                     last = now
@@ -190,7 +291,7 @@ internal fun RoosterBackdrop(
                     scene.speed += (speed - scene.speed) * 0.35f
                     scene.scrolled = at.scrolled
                     pose.value = scene.motion.step(
-                        seconds, scene.clock, at.cover, at.travel, scene.speed, mood,
+                        seconds, scene.clock, at.cover, at.travel, scene.speed, mood, senses,
                     )
                 }
             }
@@ -203,8 +304,7 @@ internal fun RoosterBackdrop(
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val at = where(size.width, size.height)
         val standing = (if (still) null else pose.value) ?: RoosterMotion.still(at.cover, at.travel, mood)
-        scene.painter.rooster.build(standing, at.frame())
-        drawIntoCanvas { scene.painter.draw(it.nativeCanvas, size.width, size.height, at.edge, at.wash) }
+        drawIntoCanvas { scene.draw(it.nativeCanvas, standing, at) }
     }
 }
 

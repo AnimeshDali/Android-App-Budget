@@ -38,6 +38,8 @@ data class RoosterPose(
     val wing: Float = 0f,                  // how far the wings are lifted, 0 to 1
     val beak: Float = 0f,                  // how far the beak is open, 0 to 1
     val blink: Float = 0f,                 // how far the lids are closed, 0 to 1
+    val winceNear: Float = 0f,             // the same for the near eye alone, when it is poked
+    val winceFar: Float = 0f,              // and for the far one
     val gazeNearUp: Float = 0f,            // where the near eye points, up or down
     val gazeNearSide: Float = 0f,          // and to the side
     val gazeFarUp: Float = 0f,             // the far eye, which does not always agree
@@ -51,6 +53,9 @@ data class RoosterPose(
         const val REST_HEAD_ROLL = -0.62f
     }
 }
+
+// The parts of the bird that can be told apart by touch.
+enum class RoosterPart { NEAR_EYE, FAR_EYE, BEAK, COMB, HEAD, NECK, BODY, TAIL }
 
 // The colours, as ARGB values, so this file needs nothing from Compose.
 data class RoosterPaint(
@@ -135,6 +140,7 @@ class Rooster(private val paint: RoosterPaint) {
         frame = nextFrame
         triangles = 0
         aimHead()
+        markSpots()
 
         // Step 1: the pole, its twine, and the feet gripping it. Always behind the bird.
         pole()
@@ -153,6 +159,64 @@ class Rooster(private val paint: RoosterPaint) {
 
         // Step 3: the head, which sits on the end of the neck and so covers it.
         head()
+    }
+
+    // -----------------------------------------------------------------------------------
+    // Touch
+    // -----------------------------------------------------------------------------------
+
+    // Where each part was last drawn: a round spot on the canvas, small parts first.
+    private val spotX = FloatArray(SPOTS.size)
+    private val spotY = FloatArray(SPOTS.size)
+
+    // Where the middle of the head was last drawn, and how many pixels one unit covered.
+    var headAtX = 0f
+        private set
+    var headAtY = 0f
+        private set
+    val unit: Float get() = frame.unit
+
+    private fun markSpots() {
+        val nearSide = if (cos(pose.yaw + pose.headYaw) >= 0f) 1f else -1f
+        for (i in SPOTS.indices) {
+            val s = SPOTS[i]
+            when (s.part) {
+                RoosterPart.NEAR_EYE -> headPoint(s.x, s.y, s.z * nearSide)
+                RoosterPart.FAR_EYE -> headPoint(s.x, s.y, -s.z * nearSide)
+                RoosterPart.BEAK, RoosterPart.COMB, RoosterPart.HEAD -> headPoint(s.x, s.y, s.z)
+                else -> bodyPoint(s.x, s.y, s.z)
+            }
+            spotX[i] = screenX(wx, wz)
+            spotY[i] = screenY(wy, wz)
+            if (s.part == RoosterPart.HEAD) {
+                headAtX = spotX[i]
+                headAtY = spotY[i]
+            }
+        }
+    }
+
+    // Function that finds which part of the bird, as it was last drawn, is at a point.
+    // Variables:
+    // x and y are the point on the canvas.
+    // slack is how far outside a part, in pixels, still counts, since a finger is wide.
+    // Returns the part, or null when the point is not on the bird.
+    fun partAt(x: Float, y: Float, slack: Float): RoosterPart? {
+        // Step 1: the first part the point is squarely on. Small parts come first, so an
+        // eye is an eye and not merely the head.
+        var nearest: RoosterPart? = null
+        var least = slack
+        for (i in SPOTS.indices) {
+            val dx = x - spotX[i]
+            val dy = y - spotY[i]
+            val outside = sqrt(dx * dx + dy * dy) - SPOTS[i].size * frame.unit
+            if (outside <= 0f) return SPOTS[i].part
+            // Step 2: failing that, whichever it only just missed.
+            if (outside < least) {
+                least = outside
+                nearest = SPOTS[i].part
+            }
+        }
+        return nearest
     }
 
     // -----------------------------------------------------------------------------------
@@ -496,9 +560,10 @@ class Rooster(private val paint: RoosterPaint) {
         cap(z, EYE_R * 1.036f, dx, up, dz, 0.20f, 4, 12, 0f, paint.eyeDark, false)
 
         // The lid sits on the ball like a cap and slides down over it.
+        val shut = max(pose.blink, if (near) pose.winceNear else pose.winceFar).coerceIn(0f, 1f)
         cap(
-            z, EYE_R * 1.075f, -0.42f + 0.62f * pose.blink, 0.90f, side * 0.10f,
-            0.86f + 1.75f * pose.blink, 9, 18, INK * 0.6f, scale(paint.comb, 0.88f), true,
+            z, EYE_R * 1.075f, -0.42f + 0.62f * shut, 0.90f, side * 0.10f,
+            0.86f + 1.75f * shut, 9, 18, INK * 0.6f, scale(paint.comb, 0.88f), true,
         )
     }
 
@@ -827,6 +892,10 @@ class Rooster(private val paint: RoosterPaint) {
         return ((h xor (h ushr 16)) and 0xFFFF) / 65535f
     }
 
+    // A round spot that stands for a part when it is touched. Its place is in the head's own
+    // directions for the parts of the head and in the body's for the rest.
+    private class Spot(val part: RoosterPart, val x: Float, val y: Float, val z: Float, val size: Float)
+
     // One tail feather. from and to are the directions it sets off and ends in, rank is its
     // place from the top of the tail, 0, to the bottom, 1.
     private class Plume(
@@ -896,6 +965,21 @@ class Rooster(private val paint: RoosterPaint) {
             Plume(2.50f, 4.60f, 0.98f, 0.080f, 0.06f, 2, 0.45f),
             Plume(2.72f, 4.75f, 0.76f, 0.072f, 0.10f, 3, 0.65f),
             Plume(3.15f, 4.85f, 0.50f, 0.062f, 0.13f, 2, 1.00f),
+        )
+
+        // What can be touched, in the order it is looked for.
+        private val SPOTS = arrayOf(
+            Spot(RoosterPart.NEAR_EYE, 0.075f, 0.058f, 0.135f, 0.135f),
+            Spot(RoosterPart.FAR_EYE, 0.075f, 0.058f, 0.135f, 0.125f),
+            Spot(RoosterPart.BEAK, 0.200f, -0.03f, 0f, 0.09f),
+            Spot(RoosterPart.COMB, -0.05f, 0.27f, 0f, 0.17f),
+            Spot(RoosterPart.HEAD, 0f, 0f, 0f, 0.17f),
+            Spot(RoosterPart.NECK, SPINE_X, 0.88f, 0f, 0.13f),
+            Spot(RoosterPart.NECK, SPINE_X, 0.70f, 0f, 0.15f),
+            Spot(RoosterPart.NECK, SPINE_X, 0.50f, 0f, 0.18f),
+            Spot(RoosterPart.BODY, 0.06f, 0.06f, 0f, 0.38f),
+            Spot(RoosterPart.TAIL, -0.62f, 0.32f, 0f, 0.24f),
+            Spot(RoosterPart.TAIL, -0.95f, 0.18f, 0f, 0.30f),
         )
 
         // Roughly where each part of the head is, for deciding which covers which: the
