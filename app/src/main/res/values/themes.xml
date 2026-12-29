@@ -4,12 +4,12 @@
      ui/theme/Theme.kt instead. -->
 <resources>
     <style name="Theme.AppBudget" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">@color/ink1</item>
-        <item name="android:navigationBarColor">@color/ink1</item>
-        <item name="android:windowBackground">@color/ink1</item>
-        <item name="android:colorBackground">@color/ink1</item>
-        <item name="android:textColorPrimary">@color/cream</item>
-        <item name="android:textColorSecondary">@color/stone</item>
-        <item name="android:colorAccent">@color/terracotta</item>
+        <item name="android:statusBarColor">@color/slate1</item>
+        <item name="android:navigationBarColor">@color/slate1</item>
+        <item name="android:windowBackground">@color/slate1</item>
+        <item name="android:colorBackground">@color/slate1</item>
+        <item name="android:textColorPrimary">@color/chalk</item>
+        <item name="android:textColorSecondary">@color/mist</item>
+        <item name="android:colorAccent">@color/ochre</item>
     </style>
 </resources>

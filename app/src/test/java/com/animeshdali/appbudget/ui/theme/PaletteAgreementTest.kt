@@ -17,13 +17,13 @@ class PaletteAgreementTest {
 
     // The pairs that must match: the Kotlin value's name, and the resource's name.
     private val pairs = listOf(
-        "Ink1" to "ink1",
-        "Ink2" to "ink2",
-        "Ink5" to "ink5",
-        "Cream" to "cream",
-        "Stone" to "stone",
-        "Terracotta" to "terracotta",
-        "OnTerracotta" to "on_terracotta",
+        "Slate1" to "slate1",
+        "Slate2" to "slate2",
+        "Slate5" to "slate5",
+        "Chalk" to "chalk",
+        "Mist" to "mist",
+        "Ochre" to "ochre",
+        "OnOchre" to "on_ochre",
     )
 
     // Function that finds a file in the source tree, whatever directory the tests run from.

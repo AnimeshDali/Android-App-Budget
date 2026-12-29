@@ -7,11 +7,11 @@
      value and these are resources. PaletteAgreementTest compares the two files and fails if
      they drift, so change one and the build tells you to change the other. -->
 <resources>
-    <color name="ink1">#FF12100E</color>
-    <color name="ink2">#FF17150F</color>
-    <color name="ink5">#FF2F2A22</color>
-    <color name="cream">#FFF5F2EE</color>
-    <color name="stone">#FF9A938B</color>
-    <color name="terracotta">#FFC4663C</color>
-    <color name="on_terracotta">#FF1A0E07</color>
+    <color name="slate1">#FF0E1418</color>
+    <color name="slate2">#FF131A1F</color>
+    <color name="slate5">#FF2A363D</color>
+    <color name="chalk">#FFEEF3F6</color>
+    <color name="mist">#FF9DAFBA</color>
+    <color name="ochre">#FFD9A03C</color>
+    <color name="on_ochre">#FF180F02</color>
 </resources>

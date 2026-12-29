@@ -10,6 +10,7 @@ package com.animeshdali.appbudget.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -55,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,7 +74,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -80,7 +85,9 @@ import androidx.compose.ui.unit.dp
 import com.animeshdali.appbudget.R
 import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.ui.apps.AppWheel
-import com.animeshdali.appbudget.ui.motion.AnimatedDepthBackdrop
+import com.animeshdali.appbudget.ui.motion.RoosterBackdrop
+import com.animeshdali.appbudget.ui.motion.RoosterMood
+import com.animeshdali.appbudget.ui.motion.RoosterStage
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.BudgetStatus
 import com.animeshdali.appbudget.usage.BudgetStatusReader
@@ -125,7 +132,11 @@ private val S4 = 24.dp
 private val S5 = 32.dp
 private val S6 = 48.dp
 
-// The gauge, the one fixed-size graphic on the screen. Both values are on the same
+// The bird's stage: how tall it is, and the most of the screen it may take up.
+private val STAGE = 232.dp
+private const val STAGE_SHARE = 0.27f
+
+// The gauge, the one fixed-size graphic on the page. Both values are on the same
 // four-step grid as the spacing above.
 private val ARC = 72.dp
 private val ARC_STROKE = 12.dp
@@ -190,9 +201,16 @@ fun BudgetScreen(
 
     val listState = rememberLazyListState()
 
+    // The part of the screen that belongs to the bird, less of it on a short screen, and
+    // where that leaves the page's first text while nothing has been scrolled.
+    val stageHeight = minOf(STAGE, (LocalConfiguration.current.screenHeightDp * STAGE_SHARE).dp)
+        .coerceAtLeast(S2 + S5)
+    val restingEdge = with(LocalDensity.current) { stageHeight.toPx() }
+    var taps by remember { mutableIntStateOf(0) }
+
     // How far the screen has been scrolled, in pixels, counted as it happens. The backdrop
     // is the only thing that reads it, and it reads it outside composition, so scrolling
-    // moves the ring without rebuilding the screen behind it.
+    // moves the bird without rebuilding the page in front of it.
     val scrolledPixels = remember { mutableFloatStateOf(0f) }
     val scrollLink = remember {
         object : NestedScrollConnection {
@@ -252,20 +270,21 @@ fun BudgetScreen(
                 .fillMaxSize()
                 .padding(inner),
         ) {
-            // The one moving thing on the screen. It sits behind everything, turns slowly
-            // when left alone, and opens out and recedes as the screen is scrolled.
-            AnimatedDepthBackdrop(
-                scrollFraction = {
-                    val info = listState.layoutInfo
-                    val viewport = (info.viewportEndOffset - info.viewportStartOffset).toFloat()
-                    // GUARD: before the first measurement the viewport is nothing, and
-                    // dividing by it would put the ring at an undefined lean.
-                    if (viewport <= 0f) {
-                        0f
-                    } else {
-                        (scrolledPixels.floatValue / viewport).coerceIn(0f, 1f)
-                    }
+            // The one moving thing on the screen. It stands above the page, watches the page
+            // come up over it, and ends up behind it.
+            RoosterBackdrop(
+                stage = { width, height ->
+                    val edge = pageEdge(listState.layoutInfo, restingEdge)
+                    RoosterStage(
+                        width = width,
+                        height = height,
+                        stageHeight = restingEdge,
+                        edge = edge,
+                        scrolled = maxOf(scrolledPixels.floatValue, restingEdge - edge),
+                    )
                 },
+                mood = moodFor(status, serviceOn),
+                taps = taps,
                 modifier = Modifier.matchParentSize(),
             )
 
@@ -279,6 +298,22 @@ fun BudgetScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(S5),
             ) {
+                // ---- The bird's stage, which holds nothing but the bird behind it ----------
+                item {
+                    Spacer(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(stageHeight - S2 - S5)
+                            // Tapping it is a joke and not a control, so it is not announced
+                            // to a screen reader and shows no ripple.
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { taps++ }
+                            .clearAndSetSemantics { },
+                    )
+                }
+
                 // ---- The moment ----------------------------------------------------------
                 item { Moment(status = status, usageAccess = usageAccess) }
 
@@ -1180,6 +1215,29 @@ private fun BudgetSettings.withWindowStart(minute: Int): BudgetSettings {
 private fun BudgetSettings.withWindowEnd(minute: Int): BudgetSettings {
     if (minute <= windowStartMinuteOfDay || minute > MINUTES_IN_DAY) return this
     return copy(windowEndMinuteOfDay = minute)
+}
+
+// Function that finds where the page's first text begins, measured down from the top of the
+// list. Everything above that line belongs to the bird.
+// Variables:
+// info is what the list is showing.
+// resting is where that line is before the list has been measured.
+private fun pageEdge(info: LazyListLayoutInfo, resting: Float): Float {
+    val shown = info.visibleItemsInfo
+    if (shown.isEmpty()) return resting
+    // Item 0 is the empty stage, so item 1 is the first with anything on it.
+    val first = shown.firstOrNull { it.index >= 1 } ?: return info.viewportSize.height.toFloat()
+    return if (first.index > 1) 0f else maxOf(0f, (first.offset - info.viewportStartOffset).toFloat())
+}
+
+// Function that decides what the bird makes of the budget. It never says anything the page
+// does not also say in words.
+private fun moodFor(status: BudgetStatus?, running: Boolean): RoosterMood {
+    if (status == null || !running || !status.insideWindow) return RoosterMood.DOZING
+    val daily = status.decision.dailyRemainingMillis
+    val weekly = status.decision.weeklyRemainingMillis
+    val spent = (daily != null && daily <= 0L) || (weekly != null && weekly <= 0L)
+    return if (spent) RoosterMood.STARING else RoosterMood.AWAKE
 }
 
 // Function that lists the lock lengths offered: the short label a chip carries, the longer

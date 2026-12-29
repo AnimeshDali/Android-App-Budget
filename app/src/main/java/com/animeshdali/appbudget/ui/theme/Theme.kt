@@ -5,8 +5,8 @@
 //   or screenshot test, so every surface is drawn from one place.
 //
 // Dynamic colour is deliberately not offered. It takes the palette from the user's
-// wallpaper, and this app's palette is the thing that makes it feel like a quiet evening
-// rather than a system settings page. That decision is written in the direction.
+// wallpaper, and this app's palette is taken from the bird that stands behind it. A page
+// coloured from a wallpaper and a bird that is not would look like two apps.
 package com.animeshdali.appbudget.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -17,62 +17,62 @@ import androidx.compose.runtime.Composable
 
 // The dark scheme, which is the app's real appearance.
 private val DarkScheme = darkColorScheme(
-    primary = Terracotta,
-    onPrimary = OnTerracotta,
-    primaryContainer = TerracottaDim,
-    onPrimaryContainer = Cream,
+    primary = Ochre,
+    onPrimary = OnOchre,
+    primaryContainer = OchreDim,
+    onPrimaryContainer = Chalk,
 
-    secondary = Terracotta,
-    onSecondary = OnTerracotta,
-    secondaryContainer = TerracottaDim,
-    onSecondaryContainer = Cream,
+    secondary = Ochre,
+    onSecondary = OnOchre,
+    secondaryContainer = OchreDim,
+    onSecondaryContainer = Chalk,
 
-    tertiary = Terracotta,
-    onTertiary = Cream,
+    tertiary = Ochre,
+    onTertiary = OnOchre,
 
-    background = Ink1,
-    onBackground = Cream,
+    background = Slate1,
+    onBackground = Chalk,
 
-    surface = Ink1,
-    onSurface = Cream,
-    surfaceVariant = Ink3,
-    onSurfaceVariant = Stone,
+    surface = Slate1,
+    onSurface = Chalk,
+    surfaceVariant = Slate3,
+    onSurfaceVariant = Mist,
 
-    surfaceContainerLowest = Ink0,
-    surfaceContainerLow = Ink2,
-    surfaceContainer = Ink2,
-    surfaceContainerHigh = Ink3,
-    surfaceContainerHighest = Ink4,
+    surfaceContainerLowest = Slate0,
+    surfaceContainerLow = Slate2,
+    surfaceContainer = Slate2,
+    surfaceContainerHigh = Slate3,
+    surfaceContainerHighest = Slate4,
 
-    outline = StoneDim,
-    outlineVariant = Ink5,
+    outline = MistDim,
+    outlineVariant = Slate5,
 
-    error = Rust,
-    onError = OnRust,
+    error = Comb,
+    onError = OnComb,
 )
 
 // The light scheme, so the app is not broken for anyone whose phone runs light.
 private val LightScheme = lightColorScheme(
-    primary = TerracottaDeep,
-    onPrimary = Cream,
-    primaryContainer = TerracottaPale,
-    onPrimaryContainer = TerracottaDeep,
+    primary = OchreDeep,
+    onPrimary = Paper0,
+    primaryContainer = OchrePale,
+    onPrimaryContainer = OchreDeep,
 
-    secondary = TerracottaDeep,
-    onSecondary = OnTerracotta,
-    secondaryContainer = TerracottaPale,
-    onSecondaryContainer = InkText,
+    secondary = OchreDeep,
+    onSecondary = Paper0,
+    secondaryContainer = OchrePale,
+    onSecondaryContainer = SlateText,
 
-    tertiary = TerracottaDeep,
-    onTertiary = Cream,
+    tertiary = OchreDeep,
+    onTertiary = Paper0,
 
     background = Paper1,
-    onBackground = InkText,
+    onBackground = SlateText,
 
     surface = Paper1,
-    onSurface = InkText,
+    onSurface = SlateText,
     surfaceVariant = Paper4,
-    onSurfaceVariant = InkTextDim,
+    onSurfaceVariant = SlateTextDim,
 
     surfaceContainerLowest = Paper0,
     surfaceContainerLow = Paper2,
@@ -80,11 +80,11 @@ private val LightScheme = lightColorScheme(
     surfaceContainerHigh = Paper4,
     surfaceContainerHighest = Paper5,
 
-    outline = InkTextMuted,
+    outline = SlateTextMuted,
     outlineVariant = Paper5,
 
-    error = RustDeep,
-    onError = Cream,
+    error = CombDeep,
+    onError = Paper0,
 )
 
 // Function that wraps content in the app's theme.

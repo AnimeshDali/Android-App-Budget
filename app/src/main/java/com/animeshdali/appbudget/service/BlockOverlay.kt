@@ -22,6 +22,8 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import com.animeshdali.appbudget.R
+import com.animeshdali.appbudget.ui.motion.RoosterMood
+import com.animeshdali.appbudget.ui.motion.RoosterView
 
 class BlockOverlay(private val context: Context) {
 
@@ -113,17 +115,17 @@ class BlockOverlay(private val context: Context) {
 
         // Step 1: Read the palette and the serif face the app's own screen uses, so the
         // panel the user sees most often looks like the rest of the product.
-        val ink1 = ContextCompat.getColor(context, R.color.ink1)
-        val cream = ContextCompat.getColor(context, R.color.cream)
-        val stone = ContextCompat.getColor(context, R.color.stone)
-        val terracotta = ContextCompat.getColor(context, R.color.terracotta)
-        val onTerracotta = ContextCompat.getColor(context, R.color.on_terracotta)
+        val slate1 = ContextCompat.getColor(context, R.color.slate1)
+        val chalk = ContextCompat.getColor(context, R.color.chalk)
+        val mist = ContextCompat.getColor(context, R.color.mist)
+        val ochre = ContextCompat.getColor(context, R.color.ochre)
+        val onOchre = ContextCompat.getColor(context, R.color.on_ochre)
         val serif: Typeface? = ResourcesCompat.getFont(context, R.font.instrument_serif)
 
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(ink1)
+            setBackgroundColor(slate1)
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isFocusableInTouchMode = true
         }
@@ -132,7 +134,7 @@ class BlockOverlay(private val context: Context) {
         val headlineView = TextView(context).apply {
             id = ID_HEADLINE
             text = headline
-            setTextColor(cream)
+            setTextColor(chalk)
             if (serif != null) typeface = serif
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
             gravity = Gravity.CENTER
@@ -141,7 +143,7 @@ class BlockOverlay(private val context: Context) {
         val detailView = TextView(context).apply {
             id = ID_DETAIL
             text = detail
-            setTextColor(stone)
+            setTextColor(mist)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
             setPadding(0, dp(16), 0, dp(32))
@@ -150,7 +152,7 @@ class BlockOverlay(private val context: Context) {
         // The one action on the panel, so it is the one thing with the accent on it.
         val homeButton = Button(context).apply {
             text = context.getString(R.string.blocked_go_home)
-            setTextColor(onTerracotta)
+            setTextColor(onOchre)
             setAllCaps(false)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             minimumHeight = dp(48)
@@ -158,10 +160,20 @@ class BlockOverlay(private val context: Context) {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(12).toFloat()
-                setColor(terracotta)
+                setColor(ochre)
             }
         }
 
+        // The bird from the app's own screen, looking straight at whoever opened this. It
+        // stands still: the panel is an answer, not something to watch.
+        val screen = context.resources.displayMetrics.heightPixels
+        val bird = RoosterView(context, RoosterMood.STARING)
+        root.addView(
+            bird,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, minOf(dp(260), screen * 3 / 10)),
+        )
+        root.addView(View(context).apply { setBackgroundColor(ContextCompat.getColor(context, R.color.slate5)) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { bottomMargin = dp(32) })
         root.addView(headlineView)
         root.addView(detailView)
         root.addView(homeButton)

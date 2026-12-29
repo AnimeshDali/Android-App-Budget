@@ -14,14 +14,14 @@
         <path
             android:pathData="M28,54 A26,26 0 0 1 54,28"
             android:fillColor="#00000000"
-            android:strokeColor="@color/terracotta"
+            android:strokeColor="@color/ochre"
             android:strokeWidth="9"
             android:strokeLineCap="round" />
         <!-- The part still left, drawn over it. -->
         <path
             android:pathData="M28,54 A26,26 0 0 1 39.39,32.5"
             android:fillColor="#00000000"
-            android:strokeColor="@color/cream"
+            android:strokeColor="@color/chalk"
             android:strokeWidth="9"
             android:strokeLineCap="round" />
     </group>
