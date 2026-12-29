@@ -13,8 +13,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.animeshdali.appbudget.R
 
-// Instrument Serif, SIL Open Font License 1.1. The licence sits beside the file in
-// res/font/OFL.txt, as that licence requires.
+// Instrument Serif, SIL Open Font License 1.1. The licence cannot live next to the font,
+// because res/font/ accepts only .xml, .ttf, .ttc and .otf and the build fails on anything
+// else. It is at assets/licenses/instrument_serif_OFL.txt instead, which ships inside the
+// APK, so the licence does accompany the font as it requires.
 val InstrumentSerif = FontFamily(Font(R.font.instrument_serif, FontWeight.Normal))
 
 // Figures line up in a column and a changing number does not shift the layout.
