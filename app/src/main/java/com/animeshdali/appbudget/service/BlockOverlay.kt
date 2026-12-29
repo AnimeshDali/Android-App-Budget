@@ -1,0 +1,170 @@
+// Draws the full-screen blocking panel over whatever app is on screen.
+// Input  is the app context and the message to show.
+// Output is a window added to or removed from the screen.
+// Built from plain Views rather than Compose, because an overlay window has no Activity to
+// give Compose the lifecycle owners it needs.
+package com.animeshdali.appbudget.service
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Build
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+
+class BlockOverlay(private val context: Context) {
+
+    private val windowManager: WindowManager? =
+        context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+
+    private var view: View? = null
+
+    // Function that reports whether the overlay is on screen.
+    val isShowing: Boolean get() = view != null
+
+    // Function that reports whether the user has granted the draw-over-other-apps permission.
+    // Without it the overlay cannot be added and the app cannot block anything.
+    // Variables:
+    // context is any context.
+    // Returns true when the overlay may be drawn.
+    companion object {
+        fun hasOverlayPermission(context: Context): Boolean = Settings.canDrawOverlays(context)
+    }
+
+    // Function that puts the panel on screen, or updates its text if it is already there.
+    // Variables:
+    // headline is the large line, for example "Instagram is out of time".
+    // detail is the smaller line underneath explaining when it comes back.
+    fun show(headline: String, detail: String) {
+        val wm = windowManager ?: return
+
+        // Step 1: If it is already up, only the words need changing.
+        val existing = view
+        if (existing != null) {
+            existing.findViewById<TextView>(ID_HEADLINE)?.text = headline
+            existing.findViewById<TextView>(ID_DETAIL)?.text = detail
+            return
+        }
+
+        // Step 2: Build the panel.
+        val root = buildView(headline, detail)
+
+        // Step 3: Add it as an overlay window. TYPE_APPLICATION_OVERLAY is the only type a
+        // normal app may use from Android 8 onwards.
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            type,
+            // Focusable, so the button and the back key work. Without focus the panel would
+            // sit there with no way to dismiss it, which is how a blocker traps its user.
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            android.graphics.PixelFormat.OPAQUE,
+        )
+        params.gravity = Gravity.CENTER
+
+        try {
+            wm.addView(root, params)
+            view = root
+        } catch (e: WindowManager.BadTokenException) {
+            // The permission was revoked between the check and the add. Nothing to do but
+            // leave the screen alone; the service re-checks on its next tick.
+            view = null
+        }
+    }
+
+    // Function that takes the panel off screen. Safe to call when it is not showing.
+    fun hide() {
+        val wm = windowManager ?: return
+        val existing = view ?: return
+        try {
+            wm.removeView(existing)
+        } catch (e: IllegalArgumentException) {
+            // Already gone, for instance because the window was torn down with the service.
+        }
+        view = null
+    }
+
+    // Function that builds the panel's views.
+    // Variables:
+    // headline is the large line.
+    // detail is the smaller line.
+    // Returns the root view.
+    private fun buildView(headline: String, detail: String): View {
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#12100E"))
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            isFocusableInTouchMode = true
+        }
+
+        val headlineView = TextView(context).apply {
+            id = ID_HEADLINE
+            text = headline
+            setTextColor(Color.parseColor("#F5F2EE"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+            gravity = Gravity.CENTER
+        }
+
+        val detailView = TextView(context).apply {
+            id = ID_DETAIL
+            text = detail
+            setTextColor(Color.parseColor("#9A938B"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(28))
+        }
+
+        val homeButton = Button(context).apply {
+            text = "Go to home screen"
+            setOnClickListener { goHome() }
+        }
+
+        root.addView(headlineView)
+        root.addView(detailView)
+        root.addView(homeButton)
+
+        // The back key leaves the blocked app rather than dismissing the panel over it,
+        // because dismissing it would hand the app straight back.
+        root.setOnKeyListener { _, keyCode, keyEvent ->
+            if (keyCode == KeyEvent.KEYCODE_BACK && keyEvent.action == KeyEvent.ACTION_UP) {
+                goHome()
+                true
+            } else {
+                false
+            }
+        }
+
+        return root
+    }
+
+    // Function that sends the user to the home screen and takes the panel down.
+    private fun goHome() {
+        hide()
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        context.startActivity(intent)
+    }
+}
+
+private const val ID_HEADLINE = 0x7F001001
+private const val ID_DETAIL = 0x7F001002
