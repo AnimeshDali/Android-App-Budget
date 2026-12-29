@@ -38,10 +38,14 @@
     <string name="daily_limit">Each day</string>
     <string name="weekly_limit">Each week</string>
     <string name="window">Active between</string>
-    <string name="window_value">%1$s to %2$s</string>
     <string name="window_note">Use outside these hours is neither counted nor blocked</string>
-    <string name="start_earlier">Earlier</string>
-    <string name="start_later">Later</string>
+    <string name="window_start">Starts</string>
+    <string name="window_end">Ends</string>
+    <string name="window_start_title">When counting starts</string>
+    <string name="window_end_title">When counting ends</string>
+    <string name="midnight">Midnight</string>
+    <string name="action_set">Set</string>
+    <string name="action_cancel">Cancel</string>
 
     <!-- Apps -->
     <string name="section_apps">Apps</string>
@@ -67,6 +71,13 @@
     <string name="lock_24h">24 hours</string>
     <string name="lock_7d">7 days</string>
     <string name="lock_30d">30 days</string>
+    <string name="lock_chip_today">Today</string>
+    <string name="lock_chip_24h">24 hours</string>
+    <string name="lock_chip_7d">7 days</string>
+    <string name="lock_chip_30d">30 days</string>
+    <string name="lock_confirm_title">Lock for %1$s?</string>
+    <string name="lock_confirm_body">Until it ends the settings cannot be changed and the lock cannot be shortened</string>
+    <string name="lock_confirm_action">Lock</string>
 
     <!-- The blocking panel -->
     <string name="blocked_title">%1$s is out of time</string>

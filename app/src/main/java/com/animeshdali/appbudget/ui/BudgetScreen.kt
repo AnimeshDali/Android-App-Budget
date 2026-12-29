@@ -9,11 +9,13 @@ package com.animeshdali.appbudget.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,11 +27,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -37,17 +48,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +68,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -68,10 +78,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.animeshdali.appbudget.R
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.runtime.mutableFloatStateOf
 import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.ui.apps.AppWheel
 import com.animeshdali.appbudget.ui.motion.AnimatedDepthBackdrop
@@ -79,8 +85,8 @@ import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.BudgetStatus
 import com.animeshdali.appbudget.usage.BudgetStatusReader
 import com.animeshdali.appbudget.usage.SettingsGuard
-import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.delay
 
 // How often the screen refreshes its figures while it is open.
 private const val REFRESH_MILLIS = 3_000L
@@ -88,6 +94,19 @@ private const val REFRESH_MILLIS = 3_000L
 // The furthest a slider goes, in minutes. Beyond these a limit is not really a limit.
 private const val DAILY_MAX_MINUTES = 240f
 private const val WEEKLY_MAX_MINUTES = 1_200f
+
+// Minutes in a day. The window's end is stored as this when it runs to midnight, because
+// a clock cannot say 24:00 and 00:00 would mean the start of the day instead of its end.
+private const val MINUTES_IN_DAY = 24 * 60
+
+// A lock at least this long asks before it starts. The short ones do not, because a lock
+// that ends today is not worth a dialog.
+private val CONFIRM_LOCK_ABOVE = TimeUnit.DAYS.toMillis(2)
+
+// How much of the track past the largest budget means no limit, as a share of the range.
+// Eight per cent is about a quarter of an inch on a phone: wide enough to reach on purpose,
+// narrow enough not to be crossed by accident.
+private const val NO_LIMIT_SHARE = 0.08f
 
 // The slider's own measurements. The bar is thin enough to stay quiet under the figure,
 // and the dot is the size Material used before it changed to a narrow bar.
@@ -111,7 +130,7 @@ private val S6 = 48.dp
 private val ARC = 72.dp
 private val ARC_STROKE = 12.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun BudgetScreen(
     prefs: Prefs,
@@ -136,7 +155,38 @@ fun BudgetScreen(
     var appsExpanded by remember { mutableStateOf(false) }
     var appQuery by remember { mutableStateOf("") }
 
+    // Which picker is open, and which lock length is waiting to be confirmed. A null means
+    // nothing is open.
+    var pickingStart by remember { mutableStateOf(false) }
+    var pickingEnd by remember { mutableStateOf(false) }
+    var confirmingLock by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+
     val apps = remember { InstalledApps.list(context) }
+
+    // Function that starts a lock. Written once here because two paths reach it: a short
+    // length straight from its chip, and a long one from the dialog that asks first. Two
+    // copies of this would be two chances for them to drift apart.
+    // Variables:
+    // span is how long the lock runs, in milliseconds. Below zero means the rest of today.
+    val applyLock: (Long) -> Unit = { span ->
+        val until = if (span < 0) endOfToday(now) else now + span
+        val proposed = committed.copy(lockedUntilMillis = until)
+        val verdict = SettingsGuard.check(committed, proposed, now)
+        if (verdict.allowed) {
+            prefs.saveSettings(proposed)
+            committed = proposed
+            draft = proposed
+            refusals = emptyList()
+            // A lock with the limits off would do nothing.
+            if (!serviceOn) {
+                serviceOn = true
+                prefs.setServiceWanted(true)
+                onStartService()
+            }
+        } else {
+            refusals = verdict.refusals
+        }
+    }
 
     val listState = rememberLazyListState()
 
@@ -342,32 +392,25 @@ fun BudgetScreen(
                 // ---- The window -----------------------------------------------------------
                 item {
                     Section(stringResource(R.string.window)) {
+                        // Two ends, each one a field that opens a picker. The pair of
+                        // buttons they replace could only step the start, so the end of
+                        // the window could not be set at all.
                         Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = S6),
-                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(S2),
                         ) {
-                            Icon(
-                                Icons.Outlined.DateRange,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.size(S3))
-                            Text(
-                                stringResource(
-                                    R.string.window_value,
-                                    clock(draft.windowStartMinuteOfDay),
-                                    clock(draft.windowEndMinuteOfDay),
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
+                            WindowField(
+                                label = stringResource(R.string.window_start),
+                                time = clockText(draft.windowStartMinuteOfDay),
+                                onClick = { pickingStart = true },
                                 modifier = Modifier.weight(1f),
                             )
-                            TextButton(
-                                onClick = { draft = draft.withWindowStart(draft.windowStartMinuteOfDay - 60) },
-                            ) { Text(stringResource(R.string.start_earlier)) }
-                            TextButton(
-                                onClick = { draft = draft.withWindowStart(draft.windowStartMinuteOfDay + 60) },
-                            ) { Text(stringResource(R.string.start_later)) }
+                            WindowField(
+                                label = stringResource(R.string.window_end),
+                                time = clockText(draft.windowEndMinuteOfDay),
+                                onClick = { pickingEnd = true },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                         Text(
                             stringResource(R.string.window_note),
@@ -527,38 +570,90 @@ fun BudgetScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(S2))
-                            for ((labelRes, span) in lockChoices()) {
-                                TextButton(
-                                    onClick = {
-                                        val until = if (span < 0) endOfToday(now) else now + span
-                                        val proposed = committed.copy(lockedUntilMillis = until)
-                                        val verdict = SettingsGuard.check(committed, proposed, now)
-                                        if (verdict.allowed) {
-                                            prefs.saveSettings(proposed)
-                                            committed = proposed
-                                            draft = proposed
-                                            refusals = emptyList()
-                                            // A lock with the limits off would do nothing.
-                                            if (!serviceOn) {
-                                                serviceOn = true
-                                                prefs.setServiceWanted(true)
-                                                onStartService()
+                            // Four chips in a row rather than four stacked links. Stacked
+                            // and full width they carried the weight of a primary action,
+                            // which is the wrong weight for something that cannot be
+                            // undone. A chip is a choice, and the long ones ask first.
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(S2)) {
+                                for ((chipRes, labelRes, span) in lockChoices()) {
+                                    AssistChip(
+                                        onClick = {
+                                            if (span >= CONFIRM_LOCK_ABOVE) {
+                                                confirmingLock = labelRes to span
+                                            } else {
+                                                applyLock(span)
                                             }
-                                        } else {
-                                            refusals = verdict.refusals
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = S6),
-                                ) {
-                                    Text(
-                                        stringResource(R.string.lock_for, stringResource(labelRes)),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        },
+                                        label = { Text(stringResource(chipRes)) },
+                                        modifier = Modifier.heightIn(min = S6),
                                     )
                                 }
                             }
                         }
                     }
                 }
+            }
+
+            // The pickers and the confirmation sit beside the list rather than inside it,
+            // so a dialog is never a row that can scroll away under its own keyboard.
+            if (pickingStart) {
+                TimeDialog(
+                    title = stringResource(R.string.window_start_title),
+                    minuteOfDay = draft.windowStartMinuteOfDay,
+                    onDismiss = { pickingStart = false },
+                    onPick = {
+                        draft = draft.withWindowStart(it)
+                        pickingStart = false
+                    },
+                )
+            }
+            if (pickingEnd) {
+                TimeDialog(
+                    title = stringResource(R.string.window_end_title),
+                    // Midnight at the end of a window is stored as the whole day, which no
+                    // clock can show, so the picker opens at 00:00 and reads 00:00 back as
+                    // the end of the day rather than its start.
+                    minuteOfDay = draft.windowEndMinuteOfDay % MINUTES_IN_DAY,
+                    onDismiss = { pickingEnd = false },
+                    onPick = { picked ->
+                        draft = draft.withWindowEnd(
+                            if (picked == 0) MINUTES_IN_DAY else picked,
+                        )
+                        pickingEnd = false
+                    },
+                )
+            }
+            confirmingLock?.let { (labelRes, span) ->
+                AlertDialog(
+                    onDismissRequest = { confirmingLock = null },
+                    title = {
+                        Text(
+                            stringResource(
+                                R.string.lock_confirm_title,
+                                stringResource(labelRes),
+                            ),
+                        )
+                    },
+                    text = {
+                        Text(
+                            stringResource(R.string.lock_confirm_body),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                confirmingLock = null
+                                applyLock(span)
+                            },
+                        ) { Text(stringResource(R.string.lock_confirm_action)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { confirmingLock = null }) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                    },
+                )
             }
         }
     }
@@ -853,9 +948,12 @@ internal fun MinutesSlider(
 ) {
     val noLimit = valueMillis < 0
 
-    // The track runs one step past the largest budget, and that last step is no limit. The
-    // extra step is what keeps maxMinutes itself reachable as a real budget.
-    val span = maxMinutes + MinuteSteps.STEP_MINUTES
+    // The track runs past the largest budget, and that last stretch is no limit. The extra
+    // length is what keeps maxMinutes itself reachable as a real budget. It is a fraction
+    // of the range rather than a fixed number of minutes, so the end zone is the same
+    // width under the finger on both budgets. One step of five minutes would be a fifth of
+    // a millimetre on the weekly track, which nobody could land on or avoid.
+    val span = maxMinutes * (1f + NO_LIMIT_SHARE)
     val position = if (noLimit) {
         span
     } else {
@@ -887,7 +985,7 @@ internal fun MinutesSlider(
             onValueChange = { raw ->
                 val snapped = MinuteSteps.snap(raw, span)
                 onChange(
-                    if (snapped >= span.toLong()) {
+                    if (snapped > maxMinutes.toLong()) {
                         NO_LIMIT
                     } else {
                         TimeUnit.MINUTES.toMillis(snapped)
@@ -905,6 +1003,75 @@ internal fun MinutesSlider(
             track = { BudgetTrack(fraction = (position / span).coerceIn(0f, 1f)) },
         )
     }
+}
+
+// Function that draws one end of the window: a label with the time under it, the whole
+// thing a target that opens a picker. It echoes the budget control's shape, a quiet label
+// over a figure, so the two settings read as one family.
+// Variables:
+// label names the end, such as Starts.
+// time is that end written for a person to read.
+// onClick opens the picker for this end.
+@Composable
+private fun WindowField(
+    label: String,
+    time: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .heightIn(min = S6)
+            .padding(vertical = S2),
+        verticalArrangement = Arrangement.spacedBy(S1),
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(time, style = MaterialTheme.typography.headlineMedium)
+    }
+}
+
+// Function that asks for a time of day.
+// It uses the typed form rather than the dial, because a window is set once to a round
+// hour and typing it is exact, while a dial inside a dialog is clipped at some widths.
+// Variables:
+// title says which end is being set.
+// minuteOfDay is where the picker opens.
+// onDismiss closes it without changing anything.
+// onPick is called with the chosen minute of the day.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(
+    title: String,
+    minuteOfDay: Int,
+    onDismiss: () -> Unit,
+    onPick: (Int) -> Unit,
+) {
+    val state = rememberTimePickerState(
+        // GUARD: a stored value outside a clock's range would make the picker throw, so
+        // it is brought inside one before it is handed over.
+        initialHour = (minuteOfDay / 60).coerceIn(0, 23),
+        initialMinute = (minuteOfDay % 60).coerceIn(0, 59),
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { TimeInput(state = state) },
+        confirmButton = {
+            TextButton(onClick = { onPick(state.hour * 60 + state.minute) }) {
+                Text(stringResource(R.string.action_set))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 // Function that draws the slider's bar: one rounded groove with the filled part over it,
@@ -969,13 +1136,25 @@ private fun BudgetSettings.withWindowStart(minute: Int): BudgetSettings {
     return copy(windowStartMinuteOfDay = minute)
 }
 
-// Function that lists the lock lengths offered, as a string resource and a span in
-// milliseconds. A negative span means "until the end of today".
-private fun lockChoices(): List<Pair<Int, Long>> = listOf(
-    R.string.lock_rest_of_today to -1L,
-    R.string.lock_24h to TimeUnit.HOURS.toMillis(24),
-    R.string.lock_7d to TimeUnit.DAYS.toMillis(7),
-    R.string.lock_30d to TimeUnit.DAYS.toMillis(30),
+// Function that changes the window's end while keeping it after the start and inside the
+// day. The end may be the day's last minute, which is the midnight that closes it.
+// Variables:
+// minute is the wanted end, in minutes from midnight.
+// Returns the settings with the end changed, or unchanged when the value is out of range.
+private fun BudgetSettings.withWindowEnd(minute: Int): BudgetSettings {
+    if (minute <= windowStartMinuteOfDay || minute > MINUTES_IN_DAY) return this
+    return copy(windowEndMinuteOfDay = minute)
+}
+
+// Function that lists the lock lengths offered: the short label a chip carries, the longer
+// phrase the question uses, and the span in milliseconds. A negative span means "until the
+// end of today". Two labels because "Lock for 7 days?" reads as a question while "Lock for
+// 7 days?" built from a chip's bare "7 days" would not fit the rest of them.
+private fun lockChoices(): List<Triple<Int, Int, Long>> = listOf(
+    Triple(R.string.lock_chip_today, R.string.lock_rest_of_today, -1L),
+    Triple(R.string.lock_chip_24h, R.string.lock_24h, TimeUnit.HOURS.toMillis(24)),
+    Triple(R.string.lock_chip_7d, R.string.lock_7d, TimeUnit.DAYS.toMillis(7)),
+    Triple(R.string.lock_chip_30d, R.string.lock_30d, TimeUnit.DAYS.toMillis(30)),
 )
 
 // Function that turns milliseconds into a short readable duration.
@@ -990,7 +1169,20 @@ private fun duration(millis: Long): String {
 
 // Function that writes a minute-of-day as a clock time.
 private fun clock(minuteOfDay: Int): String =
-    String.format("%02d:%02d", minuteOfDay / 60, minuteOfDay % 60)
+    String.format("%02d:%02d", (minuteOfDay % MINUTES_IN_DAY) / 60, minuteOfDay % 60)
+
+// Function that writes a minute-of-day for a person to read, saying midnight in words
+// rather than printing 24:00, which is not a time any clock shows.
+// Variables:
+// minuteOfDay is the moment, in minutes from the start of the day; the whole day means
+// the midnight that ends it.
+@Composable
+private fun clockText(minuteOfDay: Int): String =
+    if (minuteOfDay % MINUTES_IN_DAY == 0) {
+        stringResource(R.string.midnight)
+    } else {
+        clock(minuteOfDay)
+    }
 
 // Function that writes a moment as a readable date and time.
 private fun stamp(millis: Long): String {
