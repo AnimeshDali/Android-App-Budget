@@ -86,6 +86,9 @@ private val S4 = 24.dp
 private val S5 = 32.dp
 private val S6 = 48.dp
 
+// The gauge, the one fixed-size graphic on the screen.
+private val ARC = 72.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BudgetScreen(
@@ -513,6 +516,7 @@ internal fun Moment(status: BudgetStatus?, usageAccess: Boolean) {
                 else -> {
                     val dailyLeft = status.decision.dailyRemainingMillis
                     val dailyTotal = status.settings.dailyBudgetMillis
+                    val figure = heroFigure(dailyLeft)
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // The signature: a quarter-circle arc showing what is left of the
@@ -522,32 +526,45 @@ internal fun Moment(status: BudgetStatus?, usageAccess: Boolean) {
                                 dailyLeft == null || dailyTotal <= 0L -> 1f
                                 else -> (dailyLeft.toFloat() / dailyTotal.toFloat()).coerceIn(0f, 1f)
                             },
-                            track = MaterialTheme.colorScheme.outlineVariant,
+                            track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f),
                             left = MaterialTheme.colorScheme.primary,
                         )
                         Spacer(Modifier.size(S4))
                         Column {
+                            // The figure and its unit are two runs, not one string. At the
+                            // largest font setting a single 72sp line of "1 h 56 min" wraps,
+                            // and a wrapped hero is the one thing this layout cannot absorb.
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    figure.first,
+                                    style = MaterialTheme.typography.displayLarge,
+                                    maxLines = 1,
+                                    color = if (dailyLeft != null && dailyLeft <= 0L) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                )
+                                if (figure.second != 0) {
+                                    Spacer(Modifier.size(S2))
+                                    Text(
+                                        stringResource(figure.second),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        maxLines = 1,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(bottom = S3),
+                                    )
+                                }
+                            }
                             Text(
                                 when {
-                                    dailyLeft == null -> stringResource(R.string.no_limit_set)
-                                    dailyLeft <= 0L -> stringResource(R.string.out_of_time)
-                                    else -> duration(dailyLeft)
-                                },
-                                style = MaterialTheme.typography.displayLarge,
-                                color = if (dailyLeft != null && dailyLeft <= 0L) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                            )
-                            Text(
-                                if (status.insideWindow) {
-                                    stringResource(R.string.left_today)
-                                } else {
-                                    stringResource(
+                                    dailyLeft == null -> stringResource(R.string.no_daily_limit)
+                                    dailyLeft <= 0L -> stringResource(R.string.none_left_today)
+                                    !status.insideWindow -> stringResource(
                                         R.string.limits_start_at,
                                         clock(status.settings.windowStartMinuteOfDay),
                                     )
+                                    else -> stringResource(R.string.left_today)
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -601,22 +618,24 @@ internal fun Moment(status: BudgetStatus?, usageAccess: Boolean) {
 private fun BudgetArc(fractionLeft: Float, track: Color, left: Color) {
     Canvas(
         modifier = Modifier
-            .size(72.dp)
+            .size(ARC)
             // The figure beside it already states the time left, so a screen reader that
             // read this too would say everything twice.
             .clearAndSetSemantics { },
     ) {
-        val stroke = 8.dp.toPx()
-        val inset = stroke / 2f
-        val box = Size(size.width - stroke, size.height - stroke)
-        // A quarter circle opening at the top left, the shape from the reference.
+        val stroke = 10.dp.toPx()
+        // The circle's centre sits at the bottom-right corner of the box, so the quarter
+        // drawn here runs corner to corner and fills the square. Centring the circle in the
+        // box instead would leave three quarters of it empty, which is what it looked like.
+        val oval = Size(size.width * 2 - stroke, size.height * 2 - stroke)
+        val topLeft = Offset(stroke / 2f, stroke / 2f)
         drawArc(
             color = track,
             startAngle = 180f,
             sweepAngle = 90f,
             useCenter = false,
-            topLeft = Offset(inset, inset),
-            size = box,
+            topLeft = topLeft,
+            size = oval,
             style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
         if (fractionLeft > 0f) {
@@ -625,11 +644,26 @@ private fun BudgetArc(fractionLeft: Float, track: Color, left: Color) {
                 startAngle = 180f,
                 sweepAngle = 90f * fractionLeft,
                 useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = box,
+                topLeft = topLeft,
+                size = oval,
                 style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
         }
+    }
+}
+
+// Function that splits a remaining time into the number to set large and the unit to set
+// small beside it, so the hero is always one short line.
+// Variables:
+// millis is the time left, or null when no limit is set.
+// Returns the number as text, and the string resource for its unit, or 0 for no unit.
+private fun heroFigure(millis: Long?): Pair<String, Int> {
+    if (millis == null) return "\u2014" to 0
+    val minutes = TimeUnit.MILLISECONDS.toMinutes(maxOf(0L, millis))
+    return if (minutes < 60) {
+        minutes.toString() to R.string.unit_minutes
+    } else {
+        String.format("%d:%02d", minutes / 60, minutes % 60) to R.string.unit_hours
     }
 }
 

@@ -46,7 +46,7 @@ class BudgetService : Service() {
                 // A thrown tick must not kill the service, or the limits quietly stop
                 // applying while the notification still says they are on.
                 overlay.hide()
-                updateNotification("Limits paused", "Something went wrong. Open the app.")
+                updateNotification(getString(R.string.notif_paused), getString(R.string.notif_paused_body))
             }
             handler.postDelayed(this, TICK_MILLIS)
         }
@@ -57,7 +57,7 @@ class BudgetService : Service() {
         prefs = Prefs(this)
         overlay = BlockOverlay(this)
         createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification("Starting", ""))
+        startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notif_starting), ""))
         handler.post(tick)
     }
 
@@ -80,7 +80,10 @@ class BudgetService : Service() {
         // sitting there looking as though the limits are on.
         if (!UsageEventReader.hasUsageAccess(this)) {
             overlay.hide()
-            updateNotification("Usage access needed", "Open the app to grant it.")
+            updateNotification(
+                getString(R.string.notif_need_usage),
+                getString(R.string.notif_need_usage_body),
+            )
             return
         }
 
@@ -102,13 +105,11 @@ class BudgetService : Service() {
         if (status.decision.shouldBlock && BlockOverlay.hasOverlayPermission(this)) {
             val appLabel = labelFor(status.currentPackage)
             val detail = when (status.decision.reason) {
-                BlockReason.WEEKLY_EXHAUSTED ->
-                    "This week's time is used up. It resets at the start of the week."
-                BlockReason.DAILY_EXHAUSTED ->
-                    "Today's time is used up. It resets tomorrow."
-                else -> "Out of time."
+                BlockReason.WEEKLY_EXHAUSTED -> getString(R.string.blocked_weekly)
+                BlockReason.DAILY_EXHAUSTED -> getString(R.string.blocked_daily)
+                else -> getString(R.string.blocked_generic)
             }
-            overlay.show("$appLabel is out of time", detail)
+            overlay.show(getString(R.string.blocked_title, appLabel), detail)
         } else {
             overlay.hide()
         }
@@ -122,9 +123,10 @@ class BudgetService : Service() {
     // status is this tick's measurement.
     // Returns the line.
     private fun summaryLine(status: BudgetStatus): String = when {
-        !status.insideWindow -> "Limits start at ${clock(status.settings.windowStartMinuteOfDay)}"
-        status.decision.shouldBlock -> "Blocking now"
-        else -> "Limits on"
+        !status.insideWindow ->
+            getString(R.string.limits_start_at, clock(status.settings.windowStartMinuteOfDay))
+        status.decision.shouldBlock -> getString(R.string.notif_blocking)
+        else -> getString(R.string.notif_on)
     }
 
     // Function that writes the notification's second line.
@@ -133,13 +135,23 @@ class BudgetService : Service() {
     // Returns the line.
     private fun remainingLine(status: BudgetStatus): String {
         val parts = mutableListOf<String>()
-        status.decision.dailyRemainingMillis?.let { parts.add("${duration(it)} left today") }
-        status.decision.weeklyRemainingMillis?.let { parts.add("${duration(it)} left this week") }
-        if (parts.isEmpty()) parts.add("No limit set")
+        status.decision.dailyRemainingMillis?.let {
+            parts.add(getString(R.string.notif_left_today, duration(it)))
+        }
+        status.decision.weeklyRemainingMillis?.let {
+            parts.add(getString(R.string.notif_left_week, duration(it)))
+        }
+        if (parts.isEmpty()) parts.add(getString(R.string.notif_no_limit))
         // A day with no record makes the weekly total a floor rather than an exact figure,
         // so say so rather than quietly reporting a number that is too generous.
         if (status.daysWithNoRecord.isNotEmpty()) {
-            parts.add("(${status.daysWithNoRecord.size} day(s) not recorded)")
+            parts.add(
+                resources.getQuantityString(
+                    R.plurals.days_not_recorded,
+                    status.daysWithNoRecord.size,
+                    status.daysWithNoRecord.size,
+                ),
+            )
         }
         return parts.joinToString(" · ")
     }
@@ -151,9 +163,9 @@ class BudgetService : Service() {
     private fun duration(millis: Long): String {
         val totalMinutes = TimeUnit.MILLISECONDS.toMinutes(maxOf(0L, millis))
         return if (totalMinutes < 60) {
-            "$totalMinutes min"
+            getString(R.string.dur_minutes, totalMinutes)
         } else {
-            String.format("%d h %02d min", totalMinutes / 60, totalMinutes % 60)
+            getString(R.string.dur_hours_minutes, totalMinutes / 60, totalMinutes % 60)
         }
     }
 
@@ -169,7 +181,7 @@ class BudgetService : Service() {
     // packageName is the app, or null.
     // Returns the app's label, or the package name when it cannot be read.
     private fun labelFor(packageName: String?): String {
-        if (packageName == null) return "This app"
+        if (packageName == null) return getString(R.string.this_app)
         return try {
             val pm = packageManager
             pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
@@ -183,11 +195,11 @@ class BudgetService : Service() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "App Budget",
+            getString(R.string.notif_channel),
             // Low, so the running notification does not make a sound every time it updates.
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Shows how much watched-app time is left."
+            description = getString(R.string.notif_channel_why)
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)

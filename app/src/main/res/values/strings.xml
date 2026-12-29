@@ -9,7 +9,12 @@
     <string name="left_today">Left today</string>
     <string name="left_this_week">Left this week</string>
     <string name="no_limit_set">No limit set</string>
-    <string name="out_of_time">Out of time</string>
+    <!-- The hero figure is a number and a short unit, kept apart so a long value can never
+         wrap the display type onto a second line. -->
+    <string name="unit_minutes">min</string>
+    <string name="unit_hours">h</string>
+    <string name="none_left_today">None left today</string>
+    <string name="no_daily_limit">No daily limit</string>
     <string name="limits_start_at">Limits start at %1$s</string>
     <string name="measuring">Measuring</string>
     <string name="used_today">Used today</string>
@@ -46,7 +51,6 @@
     <string name="save">Save</string>
     <string name="discard">Discard</string>
     <string name="unsaved">Unsaved changes</string>
-    <string name="saved">Saved</string>
 
     <!-- The lock -->
     <string name="section_lock">Lock</string>
@@ -77,6 +81,10 @@
     <string name="notif_need_usage_body">Open the app to grant it</string>
     <string name="notif_paused">Limits paused</string>
     <string name="notif_paused_body">Something went wrong. Open the app.</string>
+    <string name="notif_left_today">%1$s left today</string>
+    <string name="notif_left_week">%1$s left this week</string>
+    <string name="notif_no_limit">No limit set</string>
+    <string name="this_app">This app</string>
 
     <!-- Durations and counts -->
     <string name="dur_minutes">%1$d min</string>
