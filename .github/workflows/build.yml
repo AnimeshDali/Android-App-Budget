@@ -28,8 +28,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # The action installs `tools` by default, a package Google has removed from the
+      # repository, so sdkmanager fails. Name exactly what the build needs instead.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
