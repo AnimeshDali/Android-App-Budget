@@ -56,7 +56,7 @@ class RoosterViewTest {
         event.recycle()
     }
 
-    private fun wait(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(millis, TimeUnit.MILLISECONDS)
+    private fun letPass(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(millis, TimeUnit.MILLISECONDS)
 
     @Test
     fun `a tap pokes the part under it`() {
@@ -70,7 +70,7 @@ class RoosterViewTest {
     @Test
     fun `resting on its neck strokes it, and is not a tap`() {
         touch(MotionEvent.ACTION_DOWN, headX, neckY)
-        wait(400)
+        letPass(400)
         assertTrue(bird.scene.senses().petting)
         touch(MotionEvent.ACTION_MOVE, headX, neckY - 60f)
         assertTrue("moving is part of stroking", bird.scene.senses().petting)
@@ -83,7 +83,7 @@ class RoosterViewTest {
     fun `dragging sideways pulls the pole, and is neither a stroke nor a tap`() {
         touch(MotionEvent.ACTION_DOWN, headX, neckY)
         touch(MotionEvent.ACTION_MOVE, headX + 120f, neckY)
-        wait(400)
+        letPass(400)
         assertTrue((bird.scene.senses().pull ?: 0f) > 0.4f)
         assertFalse(bird.scene.senses().petting)
         touch(MotionEvent.ACTION_UP, headX + 120f, neckY)
@@ -96,11 +96,11 @@ class RoosterViewTest {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val root = activity.findViewById<ViewGroup>(android.R.id.content)
         root.addView(bird, 700, 520)
-        wait(1_000)
+        letPass(1_000)
         val moved = bird.scene.clock
         assertTrue("it has been moving for $moved seconds", moved > 0.3)
         root.removeView(bird)
-        wait(1_000)
+        letPass(1_000)
         assertEquals(moved, bird.scene.clock, 0.0)
     }
 
