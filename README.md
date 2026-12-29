@@ -17,15 +17,18 @@ blocking panel over them once the budget is spent.
 
 ## Installing it
 
-Every push builds a debug APK in GitHub Actions, so no Android Studio is needed.
+No Android Studio needed. Open this on the phone itself:
 
-1. Open the **Actions** tab and pick the most recent green run on `main`.
-2. Download the `app-budget-debug-apk` artifact and unzip it.
-3. Copy `app-debug.apk` to the phone and open it. Android will ask you to allow installing
-   from that source.
-4. Open the app and grant the two permissions it lists, **usage access** and **drawing over
+**[Download the APK](https://github.com/AnimeshDali/Android-App-Budget/releases/latest)**
+
+1. Tap the `.apk` under Assets. Android will ask you to allow installing from your browser.
+2. Open it when the download finishes, and install.
+3. Open the app and grant the two permissions it lists, **usage access** and **drawing over
    other apps**. Neither has a pop-up, so the app links to the Settings page for each.
-5. Set your limits, press **Save**, then pick a lock length.
+4. Set your limits, press **Save**, then pick a lock length.
+
+Every push also builds an APK in the **Actions** tab, but those are zipped and only
+downloadable while signed in to GitHub.
 
 To build it yourself you need JDK 17 and the Android SDK:
 
