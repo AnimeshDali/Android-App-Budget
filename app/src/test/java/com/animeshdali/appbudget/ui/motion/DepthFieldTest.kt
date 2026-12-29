@@ -161,23 +161,43 @@ class DepthFieldTest {
     }
 
     @Test
-    fun `tilting changes the shape rather than only its size`() {
-        // Seen flat on, the ring is a circle and is as tall as it is wide. Leaned over, it
-        // is shorter than it is wide. This is what makes the scroll read as a lean and not
-        // as a zoom.
-        val flat = placed(tilt = 0f)
-        val leant = placed(tilt = (PI / 2.4).toFloat())
-        assertTrue("flat is ${ratio(flat)} tall per wide", ratio(flat) > 0.9f)
-        assertTrue("leant is ${ratio(leant)} tall per wide", ratio(leant) < 0.6f)
+    fun `tilting opens the ring from a band into a circle`() {
+        // The ring lies flat, so with no tilt it is seen edge on and reads as a shallow
+        // band. Leaning it towards the viewer opens it until it is round. This is what
+        // makes a scroll read as an object turning rather than as a picture zooming.
+        // Measured: 0.244 tall per wide at no tilt, 1.005 at a quarter turn.
+        val edgeOn = placed(tilt = 0f)
+        val faceOn = placed(tilt = (PI / 2).toFloat())
+        assertTrue("edge on is ${ratio(edgeOn)} tall per wide", ratio(edgeOn) < 0.30f)
+        assertTrue("face on is ${ratio(faceOn)} tall per wide", ratio(faceOn) > 0.90f)
     }
 
     @Test
-    fun `the ring is centred on the canvas`() {
-        val out = placed(spin = 0.3f, tilt = 0.4f)
-        val midX = (out.minOf { it.x } + out.maxOf { it.x }) / 2f
-        val midY = (out.minOf { it.y } + out.maxOf { it.y }) / 2f
-        assertEquals(540.0, midX.toDouble(), 20.0)
-        assertEquals(1200.0, midY.toDouble(), 20.0)
+    fun `the ring opens steadily rather than jumping`() {
+        var previous = ratio(placed(tilt = 0f))
+        for (step in 1..12) {
+            val next = ratio(placed(tilt = step * 0.13f))
+            assertTrue("it narrowed at step $step", next >= previous - 1e-4f)
+            previous = next
+        }
+    }
+
+    @Test
+    fun `the ring stays around the middle of the canvas`() {
+        // Not exactly on the middle: perspective spreads the near half of the ring further
+        // than the far half, so the drawn shape sits a little below centre. Measured over a
+        // sweep of every spin and tilt the backdrop uses, the worst case is 10px of 1080
+        // across and 96px of 2400 down. The point of the test is that it never wanders off
+        // into a corner.
+        for (spin in 0..7) {
+            for (tilt in 0..5) {
+                val out = placed(spin = spin * 0.8f, tilt = 0.2f + tilt * 0.2f)
+                val midX = (out.minOf { it.x } + out.maxOf { it.x }) / 2f
+                val midY = (out.minOf { it.y } + out.maxOf { it.y }) / 2f
+                assertEquals("across, at spin $spin tilt $tilt", 540.0, midX.toDouble(), 24.0)
+                assertEquals("down, at spin $spin tilt $tilt", 1200.0, midY.toDouble(), 120.0)
+            }
+        }
     }
 
     @Test

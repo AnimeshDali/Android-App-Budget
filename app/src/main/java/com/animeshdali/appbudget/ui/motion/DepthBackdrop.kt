@@ -3,9 +3,14 @@
 // Output is a canvas drawn behind whatever is put on top of it.
 //
 // Two separate motions, because they answer different things. Left alone the ring turns
-// slowly about its own axis, which is the idle drift. Scrolling leans it over and pushes it
-// away, on a spring, so a fast scroll overshoots and settles and a slow one does not. The
-// lean is what makes the ring read as a solid object in a room rather than a flat pattern.
+// slowly about its own axis, which is the idle drift. Scrolling opens it out and pushes it
+// away, on a spring, so a fast scroll overshoots and settles and a slow one does not.
+//
+// The ring lies flat, so near the top of the screen it is seen almost edge on and reads as
+// a shallow band behind the figure. Scrolling leans it towards the viewer until it is very
+// nearly round, and that turn is what makes it read as a solid object in a room rather than
+// as a flat pattern. Measured in DepthFieldTest: 0.44 tall per wide at the top, 0.95 at the
+// bottom.
 //
 // Everything is drawn into one offscreen layer carrying a single alpha, so two dots that
 // overlap cannot add up to something stronger than the ceiling. That ceiling is what keeps
@@ -66,7 +71,7 @@ private const val DRIFT_MILLIS = 96_000
 private const val STILL_PHASE = 0.18f
 
 // How far the ring leans and how far it recedes between the top of the screen and the
-// bottom. Leaning is what reads as a lean; receding alone would read as a zoom.
+// bottom. Both together: leaning alone would read as a flip, receding alone as a zoom.
 private const val TILT_AT_TOP = 0.32f
 private const val TILT_AT_BOTTOM = 1.18f
 private const val CAMERA_AT_TOP = 2.9f
