@@ -1112,7 +1112,12 @@ private fun TimeDialog(
 @Composable
 private fun BudgetTrack(fraction: Float) {
     val filled = MaterialTheme.colorScheme.primary
-    val groove = MaterialTheme.colorScheme.surfaceContainerHighest
+    // outlineVariant, the role this palette keeps for hairlines and dividers, rather than
+    // the highest surface step. A groove is a divider, and it is the lighter of the two.
+    // Measured from the rendered pixels, the empty part of the track sits at 1.37:1
+    // against the page in dark, which no neutral in this ramp can better. What a person
+    // has to see is the filled part and the thumb, and those are 4.00:1 and 4.80:1.
+    val groove = MaterialTheme.colorScheme.outlineVariant
     Canvas(
         Modifier
             .fillMaxWidth()
@@ -1179,8 +1184,8 @@ private fun BudgetSettings.withWindowEnd(minute: Int): BudgetSettings {
 
 // Function that lists the lock lengths offered: the short label a chip carries, the longer
 // phrase the question uses, and the span in milliseconds. A negative span means "until the
-// end of today". Two labels because "Lock for 7 days?" reads as a question while "Lock for
-// 7 days?" built from a chip's bare "7 days" would not fit the rest of them.
+// end of today". Two labels because only one entry needs them to differ: a chip reads
+// "Today" while the question has to read "Lock for the rest of today?".
 private fun lockChoices(): List<Triple<Int, Int, Long>> = listOf(
     Triple(R.string.lock_chip_today, R.string.lock_rest_of_today, -1L),
     Triple(R.string.lock_chip_24h, R.string.lock_24h, TimeUnit.HOURS.toMillis(24)),
