@@ -23,6 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -136,39 +137,44 @@ internal fun AppWheel(
             return@Column
         }
 
-        LazyRow(
-            state = listState,
-            modifier = Modifier.fillMaxWidth().height(TILE_HEIGHT),
-            // Half a screen either side, so the first and last app can be turned to the
-            // middle like any other instead of stopping short of it.
-            contentPadding = PaddingValues(horizontal = 120.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            flingBehavior = rememberSnapFlingBehavior(listState),
-        ) {
-            itemsIndexed(shown, key = { _, app -> app.packageName }) { index, app ->
-                AppTile(
-                    app = app,
-                    checked = app.packageName in selected,
-                    enabled = enabled(app),
-                    onToggle = { on -> onToggle(app.packageName, on) },
-                    icon = icon,
-                    placeInWheel = {
-                        val info = listState.layoutInfo
-                        val item = info.visibleItemsInfo.firstOrNull { it.index == index }
-                        if (item == null) {
-                            WheelGeometry.tile(0f, 0f, 0f)
-                        } else {
-                            WheelGeometry.tile(
-                                tileCentrePx = item.offset + item.size / 2f,
-                                viewportCentrePx =
-                                    (info.viewportStartOffset + info.viewportEndOffset) / 2f,
-                                viewportWidthPx =
-                                    (info.viewportEndOffset - info.viewportStartOffset).toFloat(),
-                            )
-                        }
-                    },
-                )
-            }
+        // The padding either side is half the strip less half a tile, worked out from the
+        // measured width rather than guessed, so the first and the last app can be turned
+        // to the middle like any other instead of stopping short of it. A fixed value
+        // leaves the first app off to one side by an amount that depends on the phone.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val edge = ((maxWidth - TILE_WIDTH) / 2).coerceAtLeast(0.dp)
+            LazyRow(
+                state = listState,
+                modifier = Modifier.fillMaxWidth().height(TILE_HEIGHT),
+                contentPadding = PaddingValues(horizontal = edge),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                flingBehavior = rememberSnapFlingBehavior(listState),
+            ) {
+                itemsIndexed(shown, key = { _, app -> app.packageName }) { index, app ->
+                    AppTile(
+                        app = app,
+                        checked = app.packageName in selected,
+                        enabled = enabled(app),
+                        onToggle = { on -> onToggle(app.packageName, on) },
+                        icon = icon,
+                        placeInWheel = {
+                            val info = listState.layoutInfo
+                            val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+                            if (item == null) {
+                                WheelGeometry.tile(0f, 0f, 0f)
+                            } else {
+                                WheelGeometry.tile(
+                                    tileCentrePx = item.offset + item.size / 2f,
+                                    viewportCentrePx =
+                                        (info.viewportStartOffset + info.viewportEndOffset) / 2f,
+                                    viewportWidthPx =
+                                        (info.viewportEndOffset - info.viewportStartOffset).toFloat(),
+                                )
+                            }
+                        },
+                        )
+                    }
+                }
         }
     }
 }
