@@ -29,18 +29,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.animeshdali.appbudget.data.Prefs
+import com.animeshdali.appbudget.service.BlockOverlay
 import com.animeshdali.appbudget.ui.BudgetScreen
 import com.animeshdali.appbudget.ui.sound.rememberSpeaker
 import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.util.concurrent.TimeUnit
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -118,6 +119,18 @@ class RoosterScreenshotTest {
                     )
                 }
             }
+        }
+    }
+
+    @Test
+    fun `the whole blocking screen`() {
+        captureRoboImage("build/outputs/roborazzi/blocked-screen.png") {
+            AndroidView(
+                factory = {
+                    BlockOverlay(it).buildView("Instagram is out of time", "Today's time is used up. It resets tomorrow.")
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 
