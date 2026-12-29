@@ -7,11 +7,14 @@ name: Build APK
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
+# Write access is needed to create the release and attach the APK to it. It applies to
+# every run, but only the release step below uses it, and only on a tag.
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -54,6 +57,49 @@ jobs:
           name: app-budget-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # A tag that does not match versionName would ship an APK reporting a different
+      # version from the release it hangs under. Fail loudly rather than publish that.
+      - name: Check the tag matches versionName
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          file_version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          echo "tag: $tag_version   build.gradle.kts: $file_version"
+          if [ -z "$file_version" ]; then
+            echo "::error::Could not read versionName from app/build.gradle.kts."
+            exit 1
+          fi
+          if [ "$tag_version" != "$file_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $file_version in app/build.gradle.kts. Bump one of them."
+            exit 1
+          fi
+
+      # On a version tag, publish the APK as a release asset. A release asset is a direct
+      # download that needs no GitHub account, which an Actions artifact is not.
+      - name: Publish the APK to a release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          asset="app-budget-${version}-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$asset"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME exists; replacing its APK."
+            gh release upload "$GITHUB_REF_NAME" "$asset" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$asset" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "App Budget $version" \
+              --notes "Debug build, installable straight onto a phone from this page.
+
+          Tap the .apk below. Android will ask you to allow installing from your browser.
+          Then open the app and grant the two permissions it lists: usage access, and
+          drawing over other apps.
+
+          Built by CI from ${GITHUB_SHA}."
+          fi
 
       - name: Upload the test report
         if: always()
