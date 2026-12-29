@@ -8,6 +8,8 @@
 package com.animeshdali.appbudget.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -52,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -85,6 +88,11 @@ private const val REFRESH_MILLIS = 3_000L
 // The furthest a slider goes, in minutes. Beyond these a limit is not really a limit.
 private const val DAILY_MAX_MINUTES = 240f
 private const val WEEKLY_MAX_MINUTES = 1_200f
+
+// The slider's own measurements. The bar is thin enough to stay quiet under the figure,
+// and the dot is the size Material used before it changed to a narrow bar.
+private val TRACK_HEIGHT = 8.dp
+private val THUMB_SIZE = 20.dp
 
 // What a budget holds when there is no limit. Any negative value means the same thing to
 // the policy; this is the one the screen writes.
@@ -316,6 +324,16 @@ fun BudgetScreen(
                                 valueMillis = draft.weeklyBudgetMillis,
                                 maxMinutes = WEEKLY_MAX_MINUTES,
                                 onChange = { draft = draft.copy(weeklyBudgetMillis = it) },
+                            )
+                            // Said once for the pair. Under each slider it was the same
+                            // sentence twice on one screen, which is the duplicate caption
+                            // this control was rebuilt to be rid of.
+                            Text(
+                                stringResource(R.string.budget_no_limit_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.End,
                             )
                         }
                     }
@@ -873,19 +891,64 @@ internal fun MinutesSlider(
                 )
             },
             valueRange = 0f..span,
+            // Material's own track in this version draws the filled part as a separate
+            // pill with a gap before the rest, and the thumb as a tall narrow bar. Side by
+            // side they read as a broken control rather than one bar being filled, so the
+            // two parts are drawn here instead. The fraction comes from the outer scope
+            // rather than from the slider's state, so nothing depends on which fields that
+            // state exposes.
+            thumb = { BudgetThumb() },
+            track = { BudgetTrack(fraction = (position / span).coerceIn(0f, 1f)) },
         )
-        // The hint is only worth saying while a limit is set. Once the thumb is at the end
-        // the figure above already reads No limit, and repeating it is the duplicate
-        // caption this control used to carry.
-        if (!noLimit) {
-            Text(
-                stringResource(R.string.budget_no_limit_hint),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.End,
+    }
+}
+
+// Function that draws the slider's bar: one rounded groove with the filled part over it,
+// no gap between them and no tick at the end.
+// Variables:
+// fraction is how much of the bar is filled, from 0 to 1.
+@Composable
+private fun BudgetTrack(fraction: Float) {
+    val filled = MaterialTheme.colorScheme.primary
+    val groove = MaterialTheme.colorScheme.surfaceContainerHighest
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(TRACK_HEIGHT),
+    ) {
+        // GUARD: a strip with no width has nothing to draw, and dividing by it below would
+        // give an undefined corner.
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+
+        val corner = CornerRadius(size.height / 2f, size.height / 2f)
+        drawRoundRect(color = groove, cornerRadius = corner)
+        if (fraction > 0f) {
+            // A filled part narrower than its own corner radius draws as a lens rather
+            // than a bar, so it is never allowed below one bar's height.
+            val width = maxOf(size.height, size.width * fraction)
+            drawRoundRect(
+                color = filled,
+                size = Size(width, size.height),
+                cornerRadius = corner,
             )
         }
+    }
+}
+
+// Function that draws the slider's thumb: a round dot, centred in a box tall enough to be
+// a touch target on its own.
+@Composable
+private fun BudgetThumb() {
+    Box(
+        modifier = Modifier.size(width = THUMB_SIZE, height = S6),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(THUMB_SIZE)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary),
+        )
     }
 }
 
