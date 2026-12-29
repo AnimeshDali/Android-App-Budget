@@ -40,11 +40,26 @@ val AppTypography = Typography(
         lineHeight = 40.sp,
         fontFeatureSettings = TABULAR,
     ),
+    // A figure inside a control, such as a budget. Smaller than the week's total, so a
+    // placeholder never outweighs the label beside it.
+    headlineMedium = TextStyle(
+        fontFamily = InstrumentSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        fontFeatureSettings = TABULAR,
+    ),
     // The screen title.
     headlineSmall = TextStyle(
         fontWeight = FontWeight.Normal,
         fontSize = 22.sp,
         lineHeight = 28.sp,
+    ),
+    // The label on a control, a little heavier than body text so it heads what it names.
+    titleMedium = TextStyle(
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
     ),
     // A row's own title.
     bodyLarge = TextStyle(
