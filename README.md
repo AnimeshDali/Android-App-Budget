@@ -3,6 +3,10 @@
 An Android app that gives chosen apps a time budget inside a window of the day, and puts a
 blocking panel over them once the budget is spent.
 
+| Time left | None left | Light |
+|---|---|---|
+| ![](docs/screenshots/moment-dark.png) | ![](docs/screenshots/moment-out-of-time.png) | ![](docs/screenshots/moment-light.png) |
+
 ## What it does
 
 - **Watches the apps you pick.** Instagram and Reddit by default, changeable to anything
