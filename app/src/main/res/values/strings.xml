@@ -8,7 +8,8 @@
     <!-- The moment: time left -->
     <string name="left_today">Left today</string>
     <string name="left_this_week">Left this week</string>
-    <string name="no_limit_set">No limit set</string>
+    <string name="no_limit">No limit</string>
+    <string name="budget_no_limit_hint">Drag to the end for no limit</string>
     <!-- The hero figure is a number and a short unit, kept apart so a long value can never
          wrap the display type onto a second line. -->
     <string name="unit_minutes">min</string>

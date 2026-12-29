@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.animeshdali.appbudget.R
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -84,6 +85,10 @@ private const val REFRESH_MILLIS = 3_000L
 // The furthest a slider goes, in minutes. Beyond these a limit is not really a limit.
 private const val DAILY_MAX_MINUTES = 240f
 private const val WEEKLY_MAX_MINUTES = 1_200f
+
+// What a budget holds when there is no limit. Any negative value means the same thing to
+// the policy; this is the one the screen writes.
+private const val NO_LIMIT = -1L
 
 // The spacing scale for this screen. Six values, every one a multiple of 4.
 private val S1 = 4.dp
@@ -299,18 +304,20 @@ fun BudgetScreen(
                             }
                         }
 
-                        MinutesSlider(
-                            label = stringResource(R.string.daily_limit),
-                            valueMillis = draft.dailyBudgetMillis,
-                            maxMinutes = DAILY_MAX_MINUTES,
-                            onChange = { draft = draft.copy(dailyBudgetMillis = it) },
-                        )
-                        MinutesSlider(
-                            label = stringResource(R.string.weekly_limit),
-                            valueMillis = draft.weeklyBudgetMillis,
-                            maxMinutes = WEEKLY_MAX_MINUTES,
-                            onChange = { draft = draft.copy(weeklyBudgetMillis = it) },
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(S3)) {
+                            MinutesSlider(
+                                label = stringResource(R.string.daily_limit),
+                                valueMillis = draft.dailyBudgetMillis,
+                                maxMinutes = DAILY_MAX_MINUTES,
+                                onChange = { draft = draft.copy(dailyBudgetMillis = it) },
+                            )
+                            MinutesSlider(
+                                label = stringResource(R.string.weekly_limit),
+                                valueMillis = draft.weeklyBudgetMillis,
+                                maxMinutes = WEEKLY_MAX_MINUTES,
+                                onChange = { draft = draft.copy(weeklyBudgetMillis = it) },
+                            )
+                        }
                     }
                 }
 
@@ -807,33 +814,42 @@ private fun PermissionRow(icon: ImageVector, label: String, note: String, onFix:
 }
 
 // Function that draws a budget as a slider, because a budget is a number in a range.
-// Sliding to zero means no limit, which is the one value a range cannot express, so it is
-// shown in words rather than as a position.
+// The far end of the slider, one step past the largest budget, means no limit. Giving it a
+// position rather than a separate button means one control holds every value the setting
+// can take, and nothing has to be read twice.
 // Variables:
 // label names the budget.
 // valueMillis is the current allowance; below zero means no limit.
 // maxMinutes is the far end of the slider.
 // onChange is called with the new allowance.
 @Composable
-private fun MinutesSlider(
+internal fun MinutesSlider(
     label: String,
     valueMillis: Long,
     maxMinutes: Float,
     onChange: (Long) -> Unit,
 ) {
-    val minutes = if (valueMillis < 0) 0f else TimeUnit.MILLISECONDS.toMinutes(valueMillis).toFloat()
     val noLimit = valueMillis < 0
 
-    Column(Modifier.fillMaxWidth()) {
+    // The track runs one step past the largest budget, and that last step is no limit. The
+    // extra step is what keeps maxMinutes itself reachable as a real budget.
+    val span = maxMinutes + MinuteSteps.STEP_MINUTES
+    val position = if (noLimit) {
+        span
+    } else {
+        TimeUnit.MILLISECONDS.toMinutes(valueMillis).toFloat().coerceIn(0f, maxMinutes)
+    }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(S2)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                if (noLimit) stringResource(R.string.no_limit_set) else duration(valueMillis),
-                style = MaterialTheme.typography.displaySmall,
+                if (noLimit) stringResource(R.string.no_limit) else duration(valueMillis),
+                style = MaterialTheme.typography.headlineMedium,
                 color = if (noLimit) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
@@ -842,12 +858,33 @@ private fun MinutesSlider(
             )
         }
         Slider(
-            value = minutes.coerceIn(0f, maxMinutes),
-            onValueChange = { onChange(TimeUnit.MINUTES.toMillis(it.toLong())) },
-            valueRange = 0f..maxMinutes,
+            value = position,
+            // The thumb reports a different value for every pixel it crosses, so the raw
+            // figure is snapped to a round number before it becomes a budget. Landing on
+            // the last step hands back the no-limit sentinel instead of a duration.
+            onValueChange = { raw ->
+                val snapped = MinuteSteps.snap(raw, span)
+                onChange(
+                    if (snapped >= span.toLong()) {
+                        NO_LIMIT
+                    } else {
+                        TimeUnit.MINUTES.toMillis(snapped)
+                    },
+                )
+            },
+            valueRange = 0f..span,
         )
-        TextButton(onClick = { onChange(-1L) }) {
-            Text(stringResource(R.string.no_limit_set))
+        // The hint is only worth saying while a limit is set. Once the thumb is at the end
+        // the figure above already reads No limit, and repeating it is the duplicate
+        // caption this control used to carry.
+        if (!noLimit) {
+            Text(
+                stringResource(R.string.budget_no_limit_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.End,
+            )
         }
     }
 }
