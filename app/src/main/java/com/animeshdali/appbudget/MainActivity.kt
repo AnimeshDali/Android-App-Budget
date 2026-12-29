@@ -12,12 +12,11 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.service.BlockOverlay
 import com.animeshdali.appbudget.service.BudgetService
 import com.animeshdali.appbudget.ui.BudgetScreen
+import com.animeshdali.appbudget.ui.theme.AppBudgetTheme
 import com.animeshdali.appbudget.usage.UsageEventReader
 
 class MainActivity : ComponentActivity() {
@@ -30,7 +29,7 @@ class MainActivity : ComponentActivity() {
         prefs = Prefs(this)
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            AppBudgetTheme {
                 BudgetScreen(
                     prefs = prefs,
                     hasUsageAccess = { UsageEventReader.hasUsageAccess(this) },

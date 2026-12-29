@@ -1,4 +1,92 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">App Budget</string>
+
+    <!-- The screen -->
+    <string name="screen_title">App Budget</string>
+
+    <!-- The moment: time left -->
+    <string name="left_today">Left today</string>
+    <string name="left_this_week">Left this week</string>
+    <string name="no_limit_set">No limit set</string>
+    <string name="out_of_time">Out of time</string>
+    <string name="limits_start_at">Limits start at %1$s</string>
+    <string name="measuring">Measuring</string>
+    <string name="used_today">Used today</string>
+    <string name="used_this_week">Used this week</string>
+
+    <!-- Permissions -->
+    <string name="section_permissions">Permissions</string>
+    <string name="perm_usage">Usage access</string>
+    <string name="perm_usage_why">Lets the app see which app is on screen</string>
+    <string name="perm_overlay">Drawing over other apps</string>
+    <string name="perm_overlay_why">Lets the app cover a blocked app</string>
+    <string name="perm_grant">Grant</string>
+    <string name="perm_battery_why">If blocking stops working, exempt this app from battery optimisation</string>
+    <string name="perm_battery_open">Battery settings</string>
+
+    <!-- Limits -->
+    <string name="section_limits">Limits</string>
+    <string name="limits_running">Running</string>
+    <string name="limits_off">Off</string>
+    <string name="daily_limit">Each day</string>
+    <string name="weekly_limit">Each week</string>
+    <string name="window">Active between</string>
+    <string name="window_value">%1$s to %2$s</string>
+    <string name="window_note">Use outside these hours is neither counted nor blocked</string>
+    <string name="start_earlier">Earlier</string>
+    <string name="start_later">Later</string>
+
+    <!-- Apps -->
+    <string name="section_apps">Apps</string>
+    <string name="apps_show">Choose apps</string>
+    <string name="apps_hide">Done choosing</string>
+
+    <!-- Saving -->
+    <string name="save">Save</string>
+    <string name="discard">Discard</string>
+    <string name="unsaved">Unsaved changes</string>
+    <string name="saved">Saved</string>
+
+    <!-- The lock -->
+    <string name="section_lock">Lock</string>
+    <string name="lock_until">Locked until %1$s</string>
+    <string name="lock_explain">Until then the limits can be made stricter but never looser</string>
+    <string name="lock_honest">Uninstalling the app or clearing its data would still clear it. Android gives no app the power to prevent that.</string>
+    <string name="lock_prompt">Lock the settings so they cannot be loosened</string>
+    <string name="lock_for">Lock for %1$s</string>
+    <string name="lock_rest_of_today">the rest of today</string>
+    <string name="lock_24h">24 hours</string>
+    <string name="lock_7d">7 days</string>
+    <string name="lock_30d">30 days</string>
+
+    <!-- The blocking panel -->
+    <string name="blocked_title">%1$s is out of time</string>
+    <string name="blocked_daily">Today\'s time is used up. It resets tomorrow.</string>
+    <string name="blocked_weekly">This week\'s time is used up. It resets at the start of the week.</string>
+    <string name="blocked_generic">Out of time.</string>
+    <string name="blocked_go_home">Home</string>
+
+    <!-- The notification -->
+    <string name="notif_channel">App Budget</string>
+    <string name="notif_channel_why">Shows how much watched-app time is left</string>
+    <string name="notif_starting">Starting</string>
+    <string name="notif_blocking">Blocking now</string>
+    <string name="notif_on">Limits on</string>
+    <string name="notif_need_usage">Usage access needed</string>
+    <string name="notif_need_usage_body">Open the app to grant it</string>
+    <string name="notif_paused">Limits paused</string>
+    <string name="notif_paused_body">Something went wrong. Open the app.</string>
+
+    <!-- Durations and counts -->
+    <string name="dur_minutes">%1$d min</string>
+    <string name="dur_hours_minutes">%1$d h %2$02d min</string>
+    <plurals name="days_not_recorded">
+        <item quantity="one">%d day this week has no record, so the weekly figure is a floor</item>
+        <item quantity="other">%d days this week have no record, so the weekly figure is a floor</item>
+    </plurals>
+    <plurals name="apps_selected">
+        <item quantity="one">%d app</item>
+        <item quantity="other">%d apps</item>
+    </plurals>
 </resources>

@@ -1,11 +1,28 @@
+<!-- The budget arc, the one signature detail the app uses: a quarter circle whose filled
+     part is the time left. The same shape the app's own screen draws as its gauge.
+
+     The arc is computed at centre 54,54 with radius 26 and a 9dp stroke, which puts its
+     bounding box at 23.5..58.5. The group shifts it by 13 so that box centres on 54, inside
+     the 21..87 safe zone the launcher guarantees. Artwork outside that zone is masked off. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:scaleX="2.2" android:scaleY="2.2" android:translateX="27" android:translateY="27">
+    <group android:translateX="13" android:translateY="13">
+        <!-- The spent part: the whole quarter, in the accent. -->
         <path
-            android:fillColor="#F5F2EE"
-            android:pathData="M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM12,20c-4.41,0 -8,-3.59 -8,-8s3.59,-8 8,-8 8,3.59 8,8 -3.59,8 -8,8zM12.5,7L11,7v6l5.25,3.15 0.75,-1.23 -4.5,-2.67z" />
+            android:pathData="M28,54 A26,26 0 0 1 54,28"
+            android:fillColor="#00000000"
+            android:strokeColor="@color/terracotta"
+            android:strokeWidth="9"
+            android:strokeLineCap="round" />
+        <!-- The part still left, drawn over it. -->
+        <path
+            android:pathData="M28,54 A26,26 0 0 1 39.39,32.5"
+            android:fillColor="#00000000"
+            android:strokeColor="@color/cream"
+            android:strokeWidth="9"
+            android:strokeLineCap="round" />
     </group>
 </vector>

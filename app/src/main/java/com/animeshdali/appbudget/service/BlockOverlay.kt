@@ -7,7 +7,8 @@ package com.animeshdali.appbudget.service
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.provider.Settings
 import android.util.TypedValue
@@ -18,6 +19,9 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
+import com.animeshdali.appbudget.R
 
 class BlockOverlay(private val context: Context) {
 
@@ -107,34 +111,55 @@ class BlockOverlay(private val context: Context) {
         val density = context.resources.displayMetrics.density
         fun dp(value: Int): Int = (value * density).toInt()
 
+        // Step 1: Read the palette and the serif face the app's own screen uses, so the
+        // panel the user sees most often looks like the rest of the product.
+        val ink1 = ContextCompat.getColor(context, R.color.ink1)
+        val cream = ContextCompat.getColor(context, R.color.cream)
+        val stone = ContextCompat.getColor(context, R.color.stone)
+        val terracotta = ContextCompat.getColor(context, R.color.terracotta)
+        val onTerracotta = ContextCompat.getColor(context, R.color.on_terracotta)
+        val serif: Typeface? = ResourcesCompat.getFont(context, R.font.instrument_serif)
+
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#12100E"))
+            setBackgroundColor(ink1)
             setPadding(dp(32), dp(32), dp(32), dp(32))
             isFocusableInTouchMode = true
         }
 
+        // The headline is the one place the serif appears, as on the app's own screen.
         val headlineView = TextView(context).apply {
             id = ID_HEADLINE
             text = headline
-            setTextColor(Color.parseColor("#F5F2EE"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+            setTextColor(cream)
+            if (serif != null) typeface = serif
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f)
             gravity = Gravity.CENTER
         }
 
         val detailView = TextView(context).apply {
             id = ID_DETAIL
             text = detail
-            setTextColor(Color.parseColor("#9A938B"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextColor(stone)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(28))
+            setPadding(0, dp(16), 0, dp(32))
         }
 
+        // The one action on the panel, so it is the one thing with the accent on it.
         val homeButton = Button(context).apply {
-            text = "Go to home screen"
-            setOnClickListener { goHome() }
+            text = context.getString(R.string.blocked_go_home)
+            setTextColor(onTerracotta)
+            setAllCaps(false)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            minimumHeight = dp(48)
+            setPadding(dp(32), 0, dp(32), 0)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(terracotta)
+            }
         }
 
         root.addView(headlineView)

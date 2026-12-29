@@ -2,27 +2,46 @@
 // Input  is the settings store and callbacks into Android for permissions and the service.
 // Output is saved settings and a started or stopped service.
 // Every save runs through SettingsGuard. Nothing here decides what the lock allows.
+//
+// Laid out so the figure the user opened the app to see sits at the top, on its own
+// surface, and everything that is set once sits below it on the plain background.
 package com.animeshdali.appbudget.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Divider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,9 +50,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import com.animeshdali.appbudget.R
 import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.BudgetStatus
@@ -45,14 +74,19 @@ import java.util.concurrent.TimeUnit
 // How often the screen refreshes its figures while it is open.
 private const val REFRESH_MILLIS = 3_000L
 
-// The lock lengths the user may choose from, as labels and millisecond spans.
-private val LOCK_CHOICES = listOf(
-    "Rest of today" to -1L,          // handled as "until midnight" below
-    "24 hours" to TimeUnit.HOURS.toMillis(24),
-    "7 days" to TimeUnit.DAYS.toMillis(7),
-    "30 days" to TimeUnit.DAYS.toMillis(30),
-)
+// The furthest a slider goes, in minutes. Beyond these a limit is not really a limit.
+private const val DAILY_MAX_MINUTES = 240f
+private const val WEEKLY_MAX_MINUTES = 1_200f
 
+// The spacing scale for this screen. Six values, every one a multiple of 4.
+private val S1 = 4.dp
+private val S2 = 8.dp
+private val S3 = 16.dp
+private val S4 = 24.dp
+private val S5 = 32.dp
+private val S6 = 48.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BudgetScreen(
     prefs: Prefs,
@@ -66,7 +100,6 @@ fun BudgetScreen(
 ) {
     val context = LocalContext.current
 
-    // The saved settings, and the edited copy the user is working on.
     var committed by remember { mutableStateOf(prefs.loadSettings()) }
     var draft by remember { mutableStateOf(committed) }
     var status by remember { mutableStateOf<BudgetStatus?>(null) }
@@ -75,6 +108,7 @@ fun BudgetScreen(
     var usageAccess by remember { mutableStateOf(false) }
     var overlayAccess by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var appsExpanded by remember { mutableStateOf(false) }
 
     val apps = remember { InstalledApps.list(context) }
 
@@ -96,317 +130,681 @@ fun BudgetScreen(
     }
 
     val locked = committed.isLockedAt(now)
+    val mayStop = SettingsGuard.mayStopService(committed, now)
+    val dirty = draft != committed
+    val permissionsMissing = !usageAccess || !overlayAccess
 
-    Scaffold { inner ->
-        Column(
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = {
+                    Text(
+                        stringResource(R.string.screen_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            )
+        },
+    ) { inner ->
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(inner)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(inner),
+            contentPadding = PaddingValues(
+                start = S3, end = S3, top = S2, bottom = S6,
+            ),
+            verticalArrangement = Arrangement.spacedBy(S5),
         ) {
-            Text("App Budget", style = MaterialTheme.typography.headlineMedium)
+            // ---- The moment ----------------------------------------------------------
+            item { Moment(status = status, usageAccess = usageAccess) }
 
-            // ---- What is left -------------------------------------------------------
-            SectionCard("Where you stand") {
-                val s = status
-                if (!usageAccess) {
-                    Text("Grant usage access to see your figures.")
-                } else if (s == null) {
-                    Text("Measuring…")
-                } else {
-                    Text(
-                        if (s.insideWindow) "Limits are on now"
-                        else "Limits start at ${clock(s.settings.windowStartMinuteOfDay)}",
-                        fontWeight = FontWeight.Medium,
+            // ---- Permissions, shown only when one is missing --------------------------
+            if (permissionsMissing) {
+                item {
+                    Section(stringResource(R.string.section_permissions)) {
+                        if (!usageAccess) {
+                            PermissionRow(
+                                icon = Icons.Outlined.Warning,
+                                label = stringResource(R.string.perm_usage),
+                                note = stringResource(R.string.perm_usage_why),
+                                onFix = onOpenUsageAccessSettings,
+                            )
+                        }
+                        if (!overlayAccess) {
+                            PermissionRow(
+                                icon = Icons.Outlined.Warning,
+                                label = stringResource(R.string.perm_overlay),
+                                note = stringResource(R.string.perm_overlay_why),
+                                onFix = onOpenOverlaySettings,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ---- Limits ---------------------------------------------------------------
+            item {
+                Section(stringResource(R.string.section_limits)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = S6),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(
+                                    if (serviceOn) R.string.limits_running else R.string.limits_off,
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            if (locked && serviceOn) {
+                                Text(
+                                    stringResource(R.string.lock_until, stamp(committed.lockedUntilMillis)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = serviceOn,
+                            // Switching on is always allowed; switching off may not be.
+                            enabled = mayStop || !serviceOn,
+                            onCheckedChange = { wanted ->
+                                if (wanted || mayStop) {
+                                    serviceOn = wanted
+                                    prefs.setServiceWanted(wanted)
+                                    if (wanted) onStartService() else onStopService()
+                                }
+                            },
+                        )
+                    }
+
+                    // Advice, not a permission. The limits work without it, but on several
+                    // makes of phone Android kills the service unless the app is exempt.
+                    if (serviceOn) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = S6),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.perm_battery_why),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onOpenBatterySettings) {
+                                Text(stringResource(R.string.perm_battery_open))
+                            }
+                        }
+                    }
+
+                    MinutesSlider(
+                        label = stringResource(R.string.daily_limit),
+                        valueMillis = draft.dailyBudgetMillis,
+                        maxMinutes = DAILY_MAX_MINUTES,
+                        onChange = { draft = draft.copy(dailyBudgetMillis = it) },
                     )
-                    Spacer(Modifier.height(8.dp))
-                    Text("Used today: ${duration(s.todayUsedMillis)}")
-                    Text("Used this week: ${duration(s.weekUsedMillis)}")
-                    s.decision.dailyRemainingMillis?.let {
-                        Text("Left today: ${duration(it)}")
-                    }
-                    s.decision.weeklyRemainingMillis?.let {
-                        Text("Left this week: ${duration(it)}")
-                    }
-                    if (s.daysWithNoRecord.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
+                    MinutesSlider(
+                        label = stringResource(R.string.weekly_limit),
+                        valueMillis = draft.weeklyBudgetMillis,
+                        maxMinutes = WEEKLY_MAX_MINUTES,
+                        onChange = { draft = draft.copy(weeklyBudgetMillis = it) },
+                    )
+                }
+            }
+
+            // ---- The window -----------------------------------------------------------
+            item {
+                Section(stringResource(R.string.window)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = S6),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.DateRange,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Spacer(Modifier.size(S3))
                         Text(
-                            "${s.daysWithNoRecord.size} day(s) this week have no record, so the " +
-                                "weekly figure is at least this much rather than exactly this much.",
-                            style = MaterialTheme.typography.bodySmall,
+                            stringResource(
+                                R.string.window_value,
+                                clock(draft.windowStartMinuteOfDay),
+                                clock(draft.windowEndMinuteOfDay),
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { draft = draft.withWindowStart(draft.windowStartMinuteOfDay - 60) },
+                        ) { Text(stringResource(R.string.start_earlier)) }
+                        TextButton(
+                            onClick = { draft = draft.withWindowStart(draft.windowStartMinuteOfDay + 60) },
+                        ) { Text(stringResource(R.string.start_later)) }
+                    }
+                    Text(
+                        stringResource(R.string.window_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            // ---- Apps ------------------------------------------------------------------
+            item {
+                Section(stringResource(R.string.section_apps)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = S6)
+                            .clip(MaterialTheme.shapes.medium)
+                            .toggleable(value = appsExpanded, onValueChange = { appsExpanded = it })
+                            .padding(horizontal = S1),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.apps_selected,
+                                draft.watchedPackages.size,
+                                draft.watchedPackages.size,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            stringResource(if (appsExpanded) R.string.apps_hide else R.string.apps_show),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Icon(
+                            if (appsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
             }
 
-            // ---- Permissions --------------------------------------------------------
-            SectionCard("Permissions") {
-                PermissionRow(
-                    label = "Usage access",
-                    granted = usageAccess,
-                    note = "Lets the app see which app is on screen. Nothing works without it.",
-                    onFix = onOpenUsageAccessSettings,
-                )
-                Spacer(Modifier.height(12.dp))
-                PermissionRow(
-                    label = "Draw over other apps",
-                    granted = overlayAccess,
-                    note = "Lets the app put the blocking panel over Instagram or Reddit.",
-                    onFix = onOpenOverlaySettings,
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Some phones kill background services. If blocking stops working, exempt " +
-                        "this app from battery optimisation.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedButton(onClick = onOpenBatterySettings) { Text("Battery settings") }
-            }
-
-            // ---- On or off ----------------------------------------------------------
-            SectionCard("Limits") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Whether the limits may be switched off is SettingsGuard's rule, asked
-                    // rather than repeated, so the screen and the guard cannot drift apart.
-                    val mayStop = SettingsGuard.mayStopService(committed, now)
-                    Switch(
-                        checked = serviceOn,
-                        // Switching them on is always allowed; switching them off may not be.
-                        enabled = mayStop || !serviceOn,
-                        onCheckedChange = { wanted ->
-                            if (wanted || mayStop) {
-                                serviceOn = wanted
-                                prefs.setServiceWanted(wanted)
-                                if (wanted) onStartService() else onStopService()
-                            }
-                        },
-                    )
-                    Text(
-                        if (serviceOn) "  Running" else "  Off",
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-                if (locked && serviceOn) {
-                    Text(
-                        "Locked on until ${stamp(committed.lockedUntilMillis)}.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-
-            // ---- The budgets --------------------------------------------------------
-            SectionCard("Daily limit, inside the window") {
-                MinutesStepper(
-                    valueMillis = draft.dailyBudgetMillis,
-                    onChange = { draft = draft.copy(dailyBudgetMillis = it) },
-                )
-            }
-
-            SectionCard("Weekly limit, inside the window") {
-                MinutesStepper(
-                    valueMillis = draft.weeklyBudgetMillis,
-                    onChange = { draft = draft.copy(weeklyBudgetMillis = it) },
-                    stepMinutes = 30,
-                )
-            }
-
-            SectionCard("When the limits apply") {
-                Text("From ${clock(draft.windowStartMinuteOfDay)} to ${clock(draft.windowEndMinuteOfDay)}")
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        draft = draft.copyWindowStart(draft.windowStartMinuteOfDay - 60)
-                    }) { Text("Start earlier") }
-                    OutlinedButton(onClick = {
-                        draft = draft.copyWindowStart(draft.windowStartMinuteOfDay + 60)
-                    }) { Text("Start later") }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Use outside this window is neither counted nor blocked.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-
-            // ---- Which apps ---------------------------------------------------------
-            SectionCard("Apps to limit") {
-                Text(
-                    "${draft.watchedPackages.size} selected",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.height(8.dp))
+            if (appsExpanded) {
                 // The watched ones first, so a long list does not hide what is already set.
                 val ordered = apps.sortedWith(
                     compareByDescending<InstalledApp> { it.packageName in draft.watchedPackages }
                         .thenBy { it.label.lowercase() },
                 )
-                for (app in ordered.take(APP_LIST_LIMIT)) {
+                items(ordered.size) { index ->
+                    val app = ordered[index]
                     val checked = app.packageName in draft.watchedPackages
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = checked,
-                            // While locked an app may be added but not taken off.
-                            enabled = !(locked && checked),
-                            onCheckedChange = { want ->
-                                draft = if (want) {
-                                    draft.copy(watchedPackages = draft.watchedPackages + app.packageName)
-                                } else {
-                                    draft.copy(watchedPackages = draft.watchedPackages - app.packageName)
-                                }
-                            },
-                        )
-                        Text(app.label)
-                    }
-                }
-                if (ordered.size > APP_LIST_LIMIT) {
-                    Text(
-                        "Showing the first $APP_LIST_LIMIT of ${ordered.size} apps.",
-                        style = MaterialTheme.typography.bodySmall,
+                    AppRow(
+                        label = app.label,
+                        checked = checked,
+                        // While locked an app may be added but not taken off.
+                        enabled = !(locked && checked),
+                        onToggle = { want ->
+                            draft = if (want) {
+                                draft.copy(watchedPackages = draft.watchedPackages + app.packageName)
+                            } else {
+                                draft.copy(watchedPackages = draft.watchedPackages - app.packageName)
+                            }
+                        },
                     )
                 }
             }
 
-            // ---- Saving -------------------------------------------------------------
-            SectionCard("Save") {
-                if (refusals.isNotEmpty()) {
-                    for (line in refusals) {
-                        Text("· $line", style = MaterialTheme.typography.bodySmall)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        val verdict = SettingsGuard.check(committed, draft, System.currentTimeMillis())
-                        if (verdict.allowed) {
-                            prefs.saveSettings(draft)
-                            committed = draft
-                            refusals = emptyList()
-                        } else {
-                            refusals = verdict.refusals
+            // ---- Saving, shown only when there is something to save ---------------------
+            if (dirty || refusals.isNotEmpty()) {
+                item {
+                    Section(stringResource(R.string.unsaved)) {
+                        for (line in refusals) {
+                            Row(verticalAlignment = Alignment.Top) {
+                                Icon(
+                                    Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Spacer(Modifier.size(S3))
+                                Text(
+                                    line,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.height(S2))
                         }
-                    }) { Text("Save") }
-                    OutlinedButton(onClick = {
-                        draft = committed
-                        refusals = emptyList()
-                    }) { Text("Undo changes") }
-                }
-            }
-
-            // ---- The lock -----------------------------------------------------------
-            SectionCard("Lock these settings") {
-                if (locked) {
-                    Text(
-                        "Locked until ${stamp(committed.lockedUntilMillis)}.",
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Until then you can make the limits stricter but not looser. There is no " +
-                            "way to end the lock early from inside the app.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Being honest with you: uninstalling the app or clearing its data would " +
-                            "still clear it. Android gives no app the power to stop that.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                } else {
-                    Text("Save your settings first, then lock them for a stretch of time.")
-                    Spacer(Modifier.height(8.dp))
-                    for ((label, span) in LOCK_CHOICES) {
-                        OutlinedButton(
-                            onClick = {
-                                val until = if (span < 0) endOfToday(now) else now + span
-                                val proposed = committed.copy(lockedUntilMillis = until)
-                                val verdict = SettingsGuard.check(committed, proposed, now)
-                                if (verdict.allowed) {
-                                    prefs.saveSettings(proposed)
-                                    committed = proposed
-                                    draft = proposed
-                                    refusals = emptyList()
-                                    // A lock with the limits off would do nothing, so turn them on.
-                                    if (!serviceOn) {
-                                        serviceOn = true
-                                        prefs.setServiceWanted(true)
-                                        onStartService()
+                        Row(horizontalArrangement = Arrangement.spacedBy(S2)) {
+                            Button(
+                                onClick = {
+                                    val verdict = SettingsGuard.check(committed, draft, System.currentTimeMillis())
+                                    if (verdict.allowed) {
+                                        prefs.saveSettings(draft)
+                                        committed = draft
+                                        refusals = emptyList()
+                                    } else {
+                                        refusals = verdict.refusals
                                     }
-                                } else {
-                                    refusals = verdict.refusals
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Lock for: $label") }
-                        Spacer(Modifier.height(6.dp))
+                                },
+                            ) { Text(stringResource(R.string.save)) }
+                            TextButton(
+                                onClick = {
+                                    draft = committed
+                                    refusals = emptyList()
+                                },
+                            ) { Text(stringResource(R.string.discard)) }
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            // ---- The lock ----------------------------------------------------------------
+            item {
+                Section(stringResource(R.string.section_lock)) {
+                    if (locked) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Spacer(Modifier.size(S3))
+                            Text(
+                                stringResource(R.string.lock_until, stamp(committed.lockedUntilMillis)),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.lock_explain),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            stringResource(R.string.lock_honest),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            stringResource(R.string.lock_prompt),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(S2))
+                        for ((labelRes, span) in lockChoices()) {
+                            TextButton(
+                                onClick = {
+                                    val until = if (span < 0) endOfToday(now) else now + span
+                                    val proposed = committed.copy(lockedUntilMillis = until)
+                                    val verdict = SettingsGuard.check(committed, proposed, now)
+                                    if (verdict.allowed) {
+                                        prefs.saveSettings(proposed)
+                                        committed = proposed
+                                        draft = proposed
+                                        refusals = emptyList()
+                                        // A lock with the limits off would do nothing.
+                                        if (!serviceOn) {
+                                            serviceOn = true
+                                            prefs.setServiceWanted(true)
+                                            onStartService()
+                                        }
+                                    } else {
+                                        refusals = verdict.refusals
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = S6),
+                            ) {
+                                Text(
+                                    stringResource(R.string.lock_for, stringResource(labelRes)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
-private const val APP_LIST_LIMIT = 60
+// ---------------------------------------------------------------------------------------
+// The moment
+// ---------------------------------------------------------------------------------------
+
+// Function that draws the one thing the user opened the app to see: how much time is left.
+// It is the only surface on the screen and the only place the serif face appears.
+// Variables:
+// status is the current measurement, or null while it is being taken.
+// usageAccess says whether the app may measure at all.
+@Composable
+private fun Moment(status: BudgetStatus?, usageAccess: Boolean) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(S4)) {
+            when {
+                !usageAccess -> {
+                    Text(
+                        stringResource(R.string.perm_usage),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        stringResource(R.string.perm_usage_why),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                status == null -> {
+                    Text(
+                        stringResource(R.string.measuring),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                else -> {
+                    val dailyLeft = status.decision.dailyRemainingMillis
+                    val dailyTotal = status.settings.dailyBudgetMillis
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // The signature: a quarter-circle arc showing what is left of the
+                        // day's allowance. It appears here and nowhere else in the app.
+                        BudgetArc(
+                            fractionLeft = when {
+                                dailyLeft == null || dailyTotal <= 0L -> 1f
+                                else -> (dailyLeft.toFloat() / dailyTotal.toFloat()).coerceIn(0f, 1f)
+                            },
+                            track = MaterialTheme.colorScheme.outlineVariant,
+                            left = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.size(S4))
+                        Column {
+                            Text(
+                                when {
+                                    dailyLeft == null -> stringResource(R.string.no_limit_set)
+                                    dailyLeft <= 0L -> stringResource(R.string.out_of_time)
+                                    else -> duration(dailyLeft)
+                                },
+                                style = MaterialTheme.typography.displayLarge,
+                                color = if (dailyLeft != null && dailyLeft <= 0L) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                            Text(
+                                if (status.insideWindow) {
+                                    stringResource(R.string.left_today)
+                                } else {
+                                    stringResource(
+                                        R.string.limits_start_at,
+                                        clock(status.settings.windowStartMinuteOfDay),
+                                    )
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(S4))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(Modifier.height(S3))
+
+                    Figure(stringResource(R.string.used_today), duration(status.todayUsedMillis))
+                    Spacer(Modifier.height(S2))
+                    Figure(stringResource(R.string.used_this_week), duration(status.weekUsedMillis))
+                    status.decision.weeklyRemainingMillis?.let {
+                        Spacer(Modifier.height(S2))
+                        Figure(stringResource(R.string.left_this_week), duration(it))
+                    }
+
+                    // A day with no record makes the weekly figure a floor rather than an
+                    // exact number, so say so rather than quietly reporting it as exact.
+                    if (status.daysWithNoRecord.isNotEmpty()) {
+                        Spacer(Modifier.height(S3))
+                        Text(
+                            pluralStringResource(
+                                R.plurals.days_not_recorded,
+                                status.daysWithNoRecord.size,
+                                status.daysWithNoRecord.size,
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Function that draws the budget arc, a quarter circle whose filled part is the time left.
+//
+// The filled arc is the accent and clears 4.5:1 against the surface. The track behind it is
+// a hairline groove showing where a full allowance would reach, and is deliberately faint:
+// it is decoration, not a graphical object the user has to make out, because the figure
+// beside it states the same value in words. That is why the 3:1 floor is not applied to it.
+// Variables:
+// fractionLeft is how much of the allowance remains, from 0 to 1.
+// track is the colour of the groove behind the arc.
+// left is the colour of the remaining part.
+@Composable
+private fun BudgetArc(fractionLeft: Float, track: Color, left: Color) {
+    Canvas(
+        modifier = Modifier
+            .size(72.dp)
+            // The figure beside it already states the time left, so a screen reader that
+            // read this too would say everything twice.
+            .clearAndSetSemantics { },
+    ) {
+        val stroke = 8.dp.toPx()
+        val inset = stroke / 2f
+        val box = Size(size.width - stroke, size.height - stroke)
+        // A quarter circle opening at the top left, the shape from the reference.
+        drawArc(
+            color = track,
+            startAngle = 180f,
+            sweepAngle = 90f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = box,
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+        if (fractionLeft > 0f) {
+            drawArc(
+                color = left,
+                startAngle = 180f,
+                sweepAngle = 90f * fractionLeft,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = box,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+    }
+}
+
+// Function that draws one label-and-figure line inside the moment.
+// Variables:
+// label is the name of the figure.
+// value is the figure itself.
+@Composable
+private fun Figure(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// The quiet parts
+// ---------------------------------------------------------------------------------------
+
+// Function that draws a section: a tracked label on the plain background, then its rows.
+// There is no card here on purpose. Ten identical cards in one scroll is a list wearing a
+// costume, so only the moment gets a surface.
+// Variables:
+// title is the section's name.
+// content is its rows.
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(S2)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(S1))
+        content()
+    }
+}
+
+// Function that draws a missing permission and the way to grant it.
+// Variables:
+// icon marks the row.
+// label names the permission.
+// note says what it is for.
+// onFix opens the Settings page that grants it.
+@Composable
+private fun PermissionRow(icon: ImageVector, label: String, note: String, onFix: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = S6),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(Modifier.size(S3))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                note,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = onFix) { Text(stringResource(R.string.perm_grant)) }
+    }
+}
+
+// Function that draws one app and whether it is watched.
+// Variables:
+// label is the app's own name.
+// checked says whether it is watched.
+// enabled is false when the lock forbids unwatching it.
+// onToggle is called with the wanted state.
+@Composable
+private fun AppRow(label: String, checked: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = S6)
+            .clip(MaterialTheme.shapes.medium)
+            .toggleable(value = checked, enabled = enabled, onValueChange = onToggle),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, enabled = enabled, onCheckedChange = null)
+        Spacer(Modifier.size(S2))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+    }
+}
+
+// Function that draws a budget as a slider, because a budget is a number in a range.
+// Sliding to zero means no limit, which is the one value a range cannot express, so it is
+// shown in words rather than as a position.
+// Variables:
+// label names the budget.
+// valueMillis is the current allowance; below zero means no limit.
+// maxMinutes is the far end of the slider.
+// onChange is called with the new allowance.
+@Composable
+private fun MinutesSlider(
+    label: String,
+    valueMillis: Long,
+    maxMinutes: Float,
+    onChange: (Long) -> Unit,
+) {
+    val minutes = if (valueMillis < 0) 0f else TimeUnit.MILLISECONDS.toMinutes(valueMillis).toFloat()
+    val noLimit = valueMillis < 0
+
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                if (noLimit) stringResource(R.string.no_limit_set) else duration(valueMillis),
+                style = MaterialTheme.typography.displaySmall,
+                color = if (noLimit) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+        Slider(
+            value = minutes.coerceIn(0f, maxMinutes),
+            onValueChange = { onChange(TimeUnit.MINUTES.toMillis(it.toLong())) },
+            valueRange = 0f..maxMinutes,
+        )
+        TextButton(onClick = { onChange(-1L) }) {
+            Text(stringResource(R.string.no_limit_set))
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------------------
 
 // Function that changes the window's start while keeping it inside the day and before the end.
 // Variables:
 // minute is the wanted start, in minutes from midnight.
 // Returns the settings with the start changed, or unchanged when the value is out of range.
-private fun BudgetSettings.copyWindowStart(minute: Int): BudgetSettings {
+private fun BudgetSettings.withWindowStart(minute: Int): BudgetSettings {
     if (minute < 0 || minute >= windowEndMinuteOfDay) return this
     return copy(windowStartMinuteOfDay = minute)
 }
 
-@Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(10.dp))
-            Divider()
-            Spacer(Modifier.height(10.dp))
-            content()
-        }
-    }
-}
-
-@Composable
-private fun PermissionRow(label: String, granted: Boolean, note: String, onFix: () -> Unit) {
-    Column {
-        Text(
-            if (granted) "$label — granted" else "$label — not granted",
-            fontWeight = FontWeight.Medium,
-        )
-        Text(note, style = MaterialTheme.typography.bodySmall)
-        if (!granted) {
-            OutlinedButton(onClick = onFix) { Text("Grant") }
-        }
-    }
-}
-
-// A stepper for a budget in minutes, with "no limit" as the value below zero.
-@Composable
-private fun MinutesStepper(valueMillis: Long, onChange: (Long) -> Unit, stepMinutes: Int = 5) {
-    val minutes = if (valueMillis < 0) -1L else TimeUnit.MILLISECONDS.toMinutes(valueMillis)
-    Column {
-        Text(if (minutes < 0) "No limit" else "$minutes min", fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = {
-                val next = maxOf(0L, minutes) - stepMinutes
-                onChange(if (next < 0) 0L else TimeUnit.MINUTES.toMillis(next))
-            }) { Text("−$stepMinutes") }
-            OutlinedButton(onClick = {
-                val next = maxOf(0L, minutes) + stepMinutes
-                onChange(TimeUnit.MINUTES.toMillis(next))
-            }) { Text("+$stepMinutes") }
-            OutlinedButton(onClick = { onChange(-1L) }) { Text("No limit") }
-        }
-    }
-}
+// Function that lists the lock lengths offered, as a string resource and a span in
+// milliseconds. A negative span means "until the end of today".
+private fun lockChoices(): List<Pair<Int, Long>> = listOf(
+    R.string.lock_rest_of_today to -1L,
+    R.string.lock_24h to TimeUnit.HOURS.toMillis(24),
+    R.string.lock_7d to TimeUnit.DAYS.toMillis(7),
+    R.string.lock_30d to TimeUnit.DAYS.toMillis(30),
+)
 
 // Function that turns milliseconds into a short readable duration.
 private fun duration(millis: Long): String {

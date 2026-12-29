@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The platform theme, which sets the system bars and the default look of the plain Views
+     the overlay window is built from. The app's own screen takes its colours from
+     ui/theme/Theme.kt instead. -->
 <resources>
     <style name="Theme.AppBudget" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#12100E</item>
-        <item name="android:navigationBarColor">#12100E</item>
+        <item name="android:statusBarColor">@color/ink1</item>
+        <item name="android:navigationBarColor">@color/ink1</item>
+        <item name="android:windowBackground">@color/ink1</item>
+        <item name="android:colorBackground">@color/ink1</item>
+        <item name="android:textColorPrimary">@color/cream</item>
+        <item name="android:textColorSecondary">@color/stone</item>
+        <item name="android:colorAccent">@color/terracotta</item>
     </style>
 </resources>
