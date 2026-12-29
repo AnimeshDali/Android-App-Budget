@@ -46,6 +46,11 @@ run a little past its budget before the panel appears.
 
 No Android Studio needed. Every push builds a debug APK in GitHub Actions.
 
+**Before the first build.** The workflow file is not in the repository yet, because the
+token it was pushed with lacked GitHub's `workflow` scope. Grant it with
+`gh auth refresh -s workflow` and add `.github/workflows/build.yml`, after which every
+push builds an APK.
+
 1. Open the **Actions** tab, pick the most recent green run on `main`.
 2. Download the `app-budget-debug-apk` artifact and unzip it.
 3. Copy `app-debug.apk` to the phone and open it. Android will ask you to allow installing
