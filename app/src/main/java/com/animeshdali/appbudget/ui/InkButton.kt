@@ -182,16 +182,11 @@ internal fun InkButton(
                 val outline = Stroke(width = ink, join = StrokeJoin.Round)
                 onDrawBehind {
                     val down = (if (enabled) sunk.value else HELD) * drop
-                    // Step 1: the block, from where the face is now down to the page.
+                    // Step 1: the block. The face covers all of it but its foot.
                     translate(top = drop) {
                         drawPath(shape, lip)
                         drawPath(shape, BirdInk, style = outline)
                     }
-                    val side = (drop - down).coerceAtLeast(0f)
-                    val top = down + tall / 2f
-                    drawRect(lip, Offset(ink, top), Size(size.width - 2 * ink, side))
-                    drawRect(BirdInk, Offset(0f, top), Size(ink, side))
-                    drawRect(BirdInk, Offset(size.width - ink, top), Size(ink, side))
                     translate(top = down) {
                         // Step 2: its face, in one wash, light at the top.
                         drawPath(shape, wash)

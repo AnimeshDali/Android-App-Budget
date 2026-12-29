@@ -824,6 +824,7 @@ internal fun SaveBar(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth().padding(S2),
     ) {
