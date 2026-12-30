@@ -37,6 +37,9 @@ internal val ButtonOrange = Color(0xFFE8892B)
 internal val ButtonOrangeLip = Color(0xFF9C4F16)
 internal val ButtonTeal = Color(0xFF2A6076)
 internal val ButtonTealLip = Color(0xFF163848)
+// Red is for the cross that shuts a question, and nothing else.
+internal val ButtonRed = Color(0xFFC23B29)
+internal val ButtonRedLip = Color(0xFF6E1B12)
 
 // Error, the red of the bird's neck, toned to sit inside the palette.
 internal val Nape = Color(0xFFF0907F)
@@ -59,6 +62,23 @@ internal val SlateTextMuted = Color(0xFF5E6D77)  // for outlines only
 internal val OchreDeep = Color(0xFF6B460A)
 internal val OchrePale = Color(0xFFF7E8C8)
 internal val NapeDeep = Color(0xFF8A2419)
+
+// One colour for each activity, in the order they are handed out, for each theme. They were
+// chosen by measuring: any two that sit side by side stay apart for people who are red-green
+// colour blind, and every one clears 3:1 against the pop-ups. Change the order and that has to be
+// measured again.
+internal val ActivityOnDark = listOf(
+    Color(0xFFD97B1E), Color(0xFF1F9FA8), Color(0xFF5E9E2E), Color(0xFFB65AD6),
+    Color(0xFFE0607E), Color(0xFF8A6CF0), Color(0xFFA8902A), Color(0xFF4F80EE),
+)
+internal val ActivityOnLight = listOf(
+    Color(0xFFB0560C), Color(0xFF007FA0), Color(0xFF467A1C), Color(0xFF9A3FBE),
+    Color(0xFFC23A5C), Color(0xFF6C4CD8), Color(0xFF7E6A10), Color(0xFF2F62D0),
+)
+
+// Time over the usual, on the graphs.
+internal val OverOnDark = Color(0xFFD0452F)
+internal val OverOnLight = Color(0xFFB3301F)
 
 // ---------------------------------------------------------------------------------------
 // The bird

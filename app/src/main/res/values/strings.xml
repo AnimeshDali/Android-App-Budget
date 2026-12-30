@@ -49,6 +49,7 @@
     <string name="action_set">Set</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_done">Done</string>
+    <string name="action_close">Close</string>
 
     <!-- Apps -->
     <string name="blocked_apps">Blocked Apps</string>
@@ -87,8 +88,68 @@
     <string name="saved_average">An average day, now</string>
     <string name="saved_days">Days counted</string>
     <string name="saved_total">Saved in all</string>
-    <string name="saved_how">This is an estimate. It compares your blocked apps, during your hours, with how much you used them before you started. Days over your usual are taken off, and days with the limits off are left out.</string>
     <string name="saved_how_unknown">Android had no record of how you used your phone before you started, so there is nothing to compare with.</string>
+
+    <!-- Where the saved time went -->
+    <string name="share_title">Where did your saved time go?</string>
+    <string name="share_left">Left to share</string>
+    <string name="share_submit">Submit</string>
+    <string name="share_open">Share out %1$s</string>
+    <string name="activity_exercise">Working out</string>
+    <string name="activity_gaming">Gaming</string>
+    <string name="activity_studying">Studying</string>
+    <string name="activity_add">Add your own</string>
+    <string name="activity_add_said">Add it</string>
+    <string name="activity_refused">It is already there, or there is no room for another</string>
+    <string name="activity_full">Eight is the most. Remove one from the menu to add another.</string>
+    <string name="activity_remove">Remove %1$s</string>
+
+    <!-- The graphs -->
+    <string name="graph_total">Total saved</string>
+    <string name="graph_days">Saved each day</string>
+    <string name="graph_runs">Saved over time</string>
+    <string name="graph_activities">Where your time went</string>
+    <string name="graph_apps">Where you saved it</string>
+    <string name="graph_before_now">Before and now</string>
+    <string name="graph_weekdays">Average by day of the week</string>
+    <string name="graph_before">A day before</string>
+    <string name="graph_now">A day now</string>
+    <string name="graph_by_day">%1$s: %2$s</string>
+    <string name="graph_days_range">%1$s to %2$s</string>
+    <string name="graph_total_said">From %1$s to %2$s</string>
+    <string name="graph_limits_off">not counted</string>
+    <string name="graph_no_days">no days yet</string>
+    <string name="graph_empty">Fills in after your first full day</string>
+    <string name="graph_activities_empty">Nothing shared out yet</string>
+    <string name="graph_move_up">Move %1$s up</string>
+    <string name="span_week">7 days</string>
+    <string name="span_month">30 days</string>
+    <string name="span_all">All</string>
+
+    <!-- Choosing them -->
+    <string name="customise_title">Graphs and activities</string>
+    <string name="customise_note">Choose what to show, and in what order</string>
+    <string name="customise_graphs">Graphs</string>
+    <string name="customise_activities">Activities</string>
+    <string name="asks">Ask when I open the app</string>
+    <string name="asks_note">Where your saved time went</string>
+
+    <!-- The progress file -->
+    <string name="restore_menu">Restore my progress</string>
+    <string name="progress_kept">Kept up to date in Downloads, in a folder called Danfe Watch</string>
+    <string name="progress_kept_there">Kept up to date in the file you chose</string>
+    <string name="progress_not_yet">From a file in Downloads. The app starts one after your first full day.</string>
+    <string name="progress_from_file">From a file you saved</string>
+    <string name="progress_place">Keep my progress in a file</string>
+    <string name="progress_place_note">So it is still there if you uninstall the app</string>
+    <string name="restore_title">Restore this progress?</string>
+    <string name="restore_file">In the file</string>
+    <string name="restore_here">On this phone</string>
+    <string name="restore_shared">Shared out</string>
+    <string name="restore_warning">The file takes the place of what is on this phone. Your limits and lock stay as they are.</string>
+    <string name="restore_action">Restore</string>
+    <string name="restore_bad_title">That is not the file</string>
+    <string name="restore_bad">Look in Downloads for a folder called Danfe Watch, and pick danfe-watch-progress inside it. Nothing has been changed.</string>
 
     <!-- The menu -->
     <string name="menu_open">Open the menu</string>

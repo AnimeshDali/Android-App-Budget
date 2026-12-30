@@ -40,6 +40,15 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.animeshdali.appbudget.data.Prefs
 import com.animeshdali.appbudget.ui.theme.DanfeWatchTheme
+import com.animeshdali.appbudget.usage.Activities
+import com.animeshdali.appbudget.usage.DaySaved
+import com.animeshdali.appbudget.usage.Graph
+import com.animeshdali.appbudget.usage.ProgressText
+import com.animeshdali.appbudget.usage.SavedHistory
+import com.animeshdali.appbudget.usage.SavedSoFar
+import com.animeshdali.appbudget.usage.SavedTime
+import com.animeshdali.appbudget.usage.UsualUse
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -182,6 +191,135 @@ class PanelsTest {
         compose.onNodeWithContentDescription("Limits start at 17:00").performClick()
         settle()
         assertEquals(listOf("end", "start"), opened)
+    }
+
+    // ---- Sharing out the time that was saved ---------------------------------------------
+
+    private var log by mutableStateOf(Activities.startWith(listOf("Working out", "Gaming", "Studying")))
+
+    private fun share(minutes: Long) = compose.setContent {
+        DanfeWatchTheme(darkTheme = true) {
+            SharePanel(
+                leftMillis = TimeUnit.MINUTES.toMillis(minutes),
+                log = log,
+                onAdd = { name -> Activities.add(log, name)?.also { log = it } != null },
+                onSubmit = { given -> done += given.toSortedMap().map { "${it.key}:${it.value / 60_000L}" }.joinToString(" ") },
+                onClose = { done += "closed" },
+            )
+        }
+    }
+
+    @Test
+    fun `no more can be shared out than was saved`() {
+        share(24)
+        compose.onNodeWithText("Submit").assertIsNotEnabled()
+        slide(0, 15f)
+        // Asks for all of it, and gets what the first left.
+        slide(1, 24f)
+        slide(2, 24f)
+        press("Submit")
+        assertEquals(listOf("0:15 1:9"), done)
+    }
+
+    @Test
+    fun `an activity of your own can be added and given time`() {
+        share(24)
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("gaming")
+        compose.onNodeWithContentDescription("Add it").performClick()
+        settle()
+        assertEquals("already there", 3, log.shown.size)
+        compose.onNode(hasSetTextAction()).performTextReplacement("Reading")
+        compose.onNodeWithContentDescription("Add it").performClick()
+        settle()
+        slide(3, 24f)
+        press("Submit")
+        assertEquals(listOf("3:24"), done)
+    }
+
+    @Test
+    fun `the red cross shuts the question and shares nothing`() {
+        share(24)
+        slide(0, 24f)
+        compose.onNodeWithContentDescription("Close").performClick()
+        settle()
+        assertEquals(listOf("closed"), done)
+    }
+
+    // Function that gives the phone ten days of saved time, an hour in all, ending yesterday.
+    private fun saveAnHour(): Prefs {
+        val prefs = Prefs(RuntimeEnvironment.getApplication())
+        val today = LocalDate.now()
+        prefs.setStartedOn(today.minusDays(10).toString())
+        prefs.setUsualUse(SavedTime.write(UsualUse(5, mapOf("com.instagram.android" to List(24) { 600_000L }))))
+        val days = (1..10L).map { DaySaved(today.minusDays(11 - it).toString(), 1_800_000L, 360_000L) }
+        prefs.setSavedSoFar(SavedSoFar(days.last().day, 3_600_000L, 18_000_000L, 10), days)
+        return prefs
+    }
+
+    private fun waitFor(text: String) =
+        compose.waitUntil(20_000L) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test
+    fun `the app asks as it opens, and what is given is stored and not asked about again`() {
+        saveAnHour()
+        val prefs = open()
+        waitFor("Where did your saved time go?")
+        slide(0, 60f)
+        press("Submit")
+        assertEquals(60L * 60_000L, prefs.activityLog().shares.single().millis)
+        compose.onNodeWithText("Where did your saved time go?").assertDoesNotExist()
+        // Nothing is left, so the time saved no longer offers to share it out.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Time saved"))
+        compose.onNodeWithText("Time saved").performClick()
+        settle()
+        compose.onNodeWithText("Where your time went").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Share out 1 h 00 min").assertDoesNotExist()
+    }
+
+    @Test
+    fun `it does not ask when told not to, or when there is nothing to share`() {
+        saveAnHour().setAsksOnOpening(false)
+        open()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Time saved"))
+        waitFor("1 h 00 min")
+        settle()
+        compose.onNodeWithText("Where did your saved time go?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `graphs can be put in order, hidden, and stay that way`() {
+        val prefs = open()
+        compose.onNodeWithContentDescription("Open the menu").performClick()
+        settle()
+        compose.onNode(hasText("Graphs and activities") and hasClickAction()).performScrollTo().performClick()
+        settle()
+        compose.onNodeWithContentDescription("Move Saved each day up").performScrollTo().performClick()
+        compose.onNode(isToggleable() and hasText("Total saved")).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Remove Gaming").performScrollTo().performClick()
+        settle()
+        assertEquals(Graph.DAYS, prefs.graphs()[0].graph)
+        assertEquals(false, prefs.graphs().first { it.graph == Graph.TOTAL }.shown)
+        assertEquals(listOf("Working out", "Studying"), prefs.activityLog().shown.map { it.name })
+    }
+
+    @Test
+    fun `progress put back from its file is what it was, and the limits are not in it`() {
+        val prefs = saveAnHour()
+        prefs.setActivityLog(Activities.give(prefs.activityLog(), "2026-12-29", mapOf(1 to 60_000L)))
+        val file = ProgressText.write(prefs.progress()!!)
+        assertEquals(false, file.contains("budget") || file.contains("locked"))
+
+        // What an uninstall does, and then the first evening after installing again.
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("app_budget_prefs", 0).edit().clear().commit()
+        prefs.setStartedOn(LocalDate.now().toString())
+        prefs.saveSettings(prefs.loadSettings().copy(dailyBudgetMillis = 60_000L, lockedUntilMillis = Long.MAX_VALUE))
+        prefs.restore(ProgressText.read(file)!!)
+
+        assertEquals(file, ProgressText.write(prefs.progress()!!))
+        assertEquals(60_000L, prefs.loadSettings().dailyBudgetMillis)
+        assertEquals(Long.MAX_VALUE, prefs.loadSettings().lockedUntilMillis)
+        assertEquals(SavedHistory.readChoice(null), prefs.graphs())
     }
 
     // Function that opens the app's real screen on settings of its own.

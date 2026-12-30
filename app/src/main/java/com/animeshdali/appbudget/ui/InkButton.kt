@@ -13,14 +13,17 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -43,16 +46,22 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.animeshdali.appbudget.R
 import com.animeshdali.appbudget.ui.motion.motionIsOff
 import com.animeshdali.appbudget.ui.sound.LocalSpeaker
 import com.animeshdali.appbudget.ui.sound.Noise
 import com.animeshdali.appbudget.ui.theme.BirdInk
 import com.animeshdali.appbudget.ui.theme.ButtonOrange
 import com.animeshdali.appbudget.ui.theme.ButtonOrangeLip
+import com.animeshdali.appbudget.ui.theme.ButtonRed
+import com.animeshdali.appbudget.ui.theme.ButtonRedLip
 import com.animeshdali.appbudget.ui.theme.ButtonTeal
 import com.animeshdali.appbudget.ui.theme.ButtonTealLip
 import com.animeshdali.appbudget.ui.theme.Chalk
@@ -67,6 +76,7 @@ import kotlin.math.sin
 internal enum class InkPaint(val face: Color, val lip: Color, val text: Color) {
     Orange(ButtonOrange, ButtonOrangeLip, OnOchre),
     Teal(ButtonTeal, ButtonTealLip, Chalk),
+    Red(ButtonRed, ButtonRedLip, Chalk),
 }
 
 // How a button presses: how far it goes down, and what is heard each way.
@@ -77,6 +87,9 @@ internal enum class InkPress(val depth: Dp, val down: Noise, val up: Noise) {
 
 private val INK = 2.5.dp
 private val ROUND = 18.dp
+
+// The width of the cross's button, and so of the gap that balances it across a title.
+internal val CROSS = 48.dp
 
 // The shortest a press is shown for. A quick tap is over before the eye has seen it go down.
 private const val LEAST_DOWN_MILLIS = 75L
@@ -95,6 +108,7 @@ private const val HELD = 0.75f
 // enabled says whether it can be pressed. One that cannot is drawn already down.
 // held draws it dulled and already down, like one that cannot be pressed, though it can.
 // settle says to let it spring back before doing its job, for a button that opens something.
+// room is the space kept round what is written.
 // content is what is on it.
 @Composable
 internal fun InkButton(
@@ -105,6 +119,7 @@ internal fun InkButton(
     enabled: Boolean = true,
     held: Boolean = false,
     settle: Boolean = true,
+    room: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -218,10 +233,43 @@ internal fun InkButton(
                         val down = if (up) sunk.value else HELD + sunk.value * (1f - HELD)
                         IntOffset(0, (down * depth.toPx()).toInt())
                     }
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(room),
                 contentAlignment = Alignment.Center,
                 content = content,
             )
+        }
+    }
+}
+
+// Function that draws the red cross that shuts a question. It is as big as a finger needs.
+// Variables:
+// onClick shuts it.
+@Composable
+internal fun InkCross(onClick: () -> Unit) {
+    val said = stringResource(R.string.action_close)
+    InkButton(
+        onClick = onClick,
+        modifier = Modifier.size(width = CROSS, height = CROSS + InkPress.SOFT.depth).semantics { contentDescription = said },
+        paint = InkPaint.Red,
+        settle = false,
+        room = PaddingValues(0.dp),
+    ) {
+        val paint = LocalContentColor.current
+        Canvas(Modifier.size(20.dp)) {
+            // Two strokes that bow a little, like the outline does, inked first and then painted.
+            val one = Path().apply {
+                moveTo(0f, size.height * 0.04f)
+                quadraticTo(size.width * 0.56f, size.height * 0.42f, size.width, size.height * 0.98f)
+            }
+            val two = Path().apply {
+                moveTo(size.width * 0.97f, 0f)
+                quadraticTo(size.width * 0.44f, size.height * 0.46f, size.width * 0.02f, size.height)
+            }
+            for ((wide, colour) in listOf(8.5.dp to BirdInk, 4.5.dp to paint)) {
+                val stroke = Stroke(wide.toPx(), cap = StrokeCap.Round)
+                drawPath(one, colour, style = stroke)
+                drawPath(two, colour, style = stroke)
+            }
         }
     }
 }

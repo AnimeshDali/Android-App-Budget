@@ -6,15 +6,31 @@ package com.animeshdali.appbudget.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.animeshdali.appbudget.R
+import com.animeshdali.appbudget.usage.Activities
+import com.animeshdali.appbudget.usage.ActivityLog
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.DailyLedger
+import com.animeshdali.appbudget.usage.DaySaved
+import com.animeshdali.appbudget.usage.GraphChoice
+import com.animeshdali.appbudget.usage.Progress
+import com.animeshdali.appbudget.usage.ProgressText
+import com.animeshdali.appbudget.usage.SavedHistory
 import com.animeshdali.appbudget.usage.SavedSoFar
+import com.animeshdali.appbudget.usage.Span
 import java.util.TimeZone
 
 class Prefs(context: Context) {
 
     private val sp: SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+
+    // What the activities are called on a new phone.
+    private val firstActivities = listOf(
+        context.getString(R.string.activity_exercise),
+        context.getString(R.string.activity_gaming),
+        context.getString(R.string.activity_studying),
+    )
 
     // Function that reads the committed settings, falling back to the defaults.
     // Returns the settings.
@@ -124,14 +140,65 @@ class Prefs(context: Context) {
         days = sp.getInt(KEY_SAVED_DAYS, 0),
     )
 
+    // The time saved on each of those days. Days from before the app kept them are missing.
+    fun savedDays(): List<DaySaved> = sp.getString(KEY_SAVED_EACH, null)?.let { ProgressText.readDays(it) }.orEmpty()
+
     // Written in one go, so that a day can never be marked as counted without being counted.
-    fun setSavedSoFar(total: SavedSoFar) {
+    fun setSavedSoFar(total: SavedSoFar, days: List<DaySaved>) {
         sp.edit()
+            .putString(KEY_SAVED_EACH, ProgressText.writeDays(days))
             .putString(KEY_SAVED_THROUGH, total.through)
             .putLong(KEY_SAVED_MILLIS, total.savedMillis)
             .putLong(KEY_SAVED_USED, total.usedMillis)
             .putInt(KEY_SAVED_DAYS, total.days)
             .apply()
+    }
+
+    // Where the saved time went.
+    fun activityLog(): ActivityLog =
+        sp.getString(KEY_ACTIVITIES, null)?.let { ProgressText.readLog(it) } ?: Activities.startWith(firstActivities)
+
+    fun setActivityLog(log: ActivityLog) {
+        sp.edit().putString(KEY_ACTIVITIES, ProgressText.writeLog(log)).apply()
+    }
+
+    // Everything about the time saved, to be kept in a file, or null before there is any.
+    fun progress(): Progress? = startedOn()?.let { Progress(it, usualUse(), savedSoFar(), savedDays(), activityLog()) }
+
+    // Function that puts back what a file held, in place of whatever is here. The limits, the
+    // lock and the record the weekly limit is added up from are not touched.
+    fun restore(progress: Progress) {
+        setStartedOn(progress.started)
+        sp.edit().apply { if (progress.usual == null) remove(KEY_USUAL) else putString(KEY_USUAL, progress.usual) }.apply()
+        setSavedSoFar(progress.soFar, progress.days)
+        setActivityLog(progress.log)
+    }
+
+    // The address of the file it is kept in, or null before there is one.
+    fun progressFile(): String? = sp.getString(KEY_FILE, null)
+
+    fun setProgressFile(address: String) {
+        sp.edit().putString(KEY_FILE, address).apply()
+    }
+
+    // Whether to ask where the saved time went each time the app is opened.
+    fun asksOnOpening(): Boolean = sp.getBoolean(KEY_ASKS, true)
+
+    fun setAsksOnOpening(wanted: Boolean) {
+        sp.edit().putBoolean(KEY_ASKS, wanted).apply()
+    }
+
+    // Which graphs are shown and in what order, and how far back they look.
+    fun graphs(): List<GraphChoice> = SavedHistory.readChoice(sp.getString(KEY_GRAPHS, null))
+
+    fun setGraphs(choice: List<GraphChoice>) {
+        sp.edit().putString(KEY_GRAPHS, SavedHistory.writeChoice(choice)).apply()
+    }
+
+    fun span(): Span = Span.entries.firstOrNull { it.name == sp.getString(KEY_SPAN, null) } ?: Span.WEEK
+
+    fun setSpan(span: Span) {
+        sp.edit().putString(KEY_SPAN, span.name).apply()
     }
 
     // Whether the bird and the buttons make a noise. It has nothing to do with the limits,
@@ -143,6 +210,10 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        // Held while the days are being added up and while a file is being put back, which would
+        // otherwise be able to write over each other.
+        val PROGRESS = Any()
+
         private const val FILE_NAME = "app_budget_prefs"
         private const val KEY_WATCHED = "watched_packages"
         private const val KEY_DAILY = "daily_budget_millis"
@@ -159,6 +230,12 @@ class Prefs(context: Context) {
         private const val KEY_SAVED_MILLIS = "saved_millis"
         private const val KEY_SAVED_USED = "saved_used_millis"
         private const val KEY_SAVED_DAYS = "saved_days"
+        private const val KEY_SAVED_EACH = "saved_each_day"
+        private const val KEY_ACTIVITIES = "activities"
+        private const val KEY_FILE = "progress_file"
+        private const val KEY_ASKS = "asks_on_opening"
+        private const val KEY_GRAPHS = "graphs"
+        private const val KEY_SPAN = "graph_span"
         private const val KEY_LEDGER_PREFIX = "day_total_"
 
         // The two apps the user named, pre-filled so the app is useful before any setup.

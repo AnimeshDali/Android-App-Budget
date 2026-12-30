@@ -5,6 +5,7 @@
 // Usage: called from BudgetScreen.kt, as the drawer beside the page
 package com.animeshdali.appbudget.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,10 @@ import com.animeshdali.appbudget.R
 // lockedUntil is when the lock ends, written out, or null when there is none.
 // onLimits turns the limits on or off, and onBattery opens the phone's battery settings.
 // soundsOn says whether the app makes a noise, and onSounds changes it.
+// asks says whether the app asks where the saved time went as it opens, and onAsks changes it.
+// onCustomise opens the choice of graphs and activities.
+// kept says where the progress file is, written out, onPlace asks where to keep it, or is null
+//   when the app finds a place by itself, and onRestore puts one back.
 // version is the app's version number, or null when the phone will not say.
 @Composable
 internal fun SideMenu(
@@ -50,6 +55,12 @@ internal fun SideMenu(
     onBattery: () -> Unit,
     soundsOn: Boolean,
     onSounds: (Boolean) -> Unit,
+    asks: Boolean,
+    onAsks: (Boolean) -> Unit,
+    onCustomise: () -> Unit,
+    kept: String,
+    onPlace: (() -> Unit)?,
+    onRestore: () -> Unit,
     version: String?,
 ) {
     ModalDrawerSheet(
@@ -98,6 +109,22 @@ internal fun SideMenu(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
+            // ---- Time saved ----------------------------------------------------------------
+            SwitchRow(
+                label = stringResource(R.string.asks),
+                note = stringResource(R.string.asks_note),
+                on = asks,
+                enabled = true,
+                onChange = onAsks,
+            )
+            LinkRow(stringResource(R.string.customise_title), stringResource(R.string.customise_note), onCustomise)
+            if (onPlace != null) {
+                LinkRow(stringResource(R.string.progress_place), stringResource(R.string.progress_place_note), onPlace)
+            }
+            LinkRow(stringResource(R.string.restore_menu), kept, onRestore)
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
             // ---- About -------------------------------------------------------------------
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -122,6 +149,25 @@ internal fun SideMenu(
                 }
             }
         }
+    }
+}
+
+// Function that draws a line that opens something, with its name and a line under it.
+@Composable
+private fun LinkRow(label: String, note: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+        Text(
+            note,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -268,39 +270,6 @@ internal fun SavedButton(report: SavedReport?, onClick: () -> Unit) {
     }
 }
 
-// Function that shows how the time saved was worked out.
-// Variables:
-// report is what there is to say.
-// onDone closes it.
-@Composable
-internal fun SavedPanel(report: SavedReport, onDone: () -> Unit) {
-    Panel(title = stringResource(R.string.saved_title)) {
-        val saved = report.savedMillis
-        if (saved != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Figure(stringResource(R.string.saved_usual), duration(report.usualMillis))
-                report.averageMillis?.let { Figure(stringResource(R.string.saved_average), duration(it)) }
-                Figure(stringResource(R.string.saved_days), report.days.toString())
-                Figure(
-                    stringResource(R.string.saved_total),
-                    (if (saved <= -60_000L) "\u2212" else "") + duration(kotlin.math.abs(saved)),
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-        }
-        Text(
-            stringResource(if (saved == null) R.string.saved_how_unknown else R.string.saved_how),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(20.dp))
-        InkButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.action_done), style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
 // Function that writes a day the way the phone writes dates.
 private fun day(millis: Long): String = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis))
 
@@ -415,26 +384,56 @@ internal fun BlockedAppsPanel(
     }
 }
 
-// Function that draws the sheet a question is asked on.
+// Function that draws the sheet a question is asked on. The title and the foot stay put, and what
+// is between them scrolls when it has to.
 // Variables:
 // title is the question.
-// content is what is under it, down the middle.
+// onClose shuts it, from a red cross in the corner, or is null for no cross.
+// foot is the button that answers it, or null when that is part of the content.
+// content is what is under the title, down the middle.
 @Composable
-private fun Panel(title: String, content: @Composable () -> Unit) {
+internal fun Panel(
+    title: String,
+    onClose: (() -> Unit)? = null,
+    foot: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
     ) {
-        Column(
-            // On a short screen, or with large text, it scrolls rather than losing its button.
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(20.dp))
-            content()
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                modifier = Modifier.padding(
+                    start = 24.dp, end = if (onClose == null) 24.dp else 16.dp,
+                    top = if (onClose == null) 24.dp else 16.dp, bottom = 4.dp,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // As much on the left as the cross takes on the right, to keep the title central.
+                if (onClose != null) Spacer(Modifier.width(CROSS - 8.dp))
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                if (onClose != null) InkCross(onClose)
+            }
+            Column(
+                // On a short screen, or with large text, it scrolls rather than losing its button.
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = if (foot == null) 24.dp else 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { content() }
+            if (foot != null) {
+                Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp)) { foot() }
+            }
         }
     }
 }

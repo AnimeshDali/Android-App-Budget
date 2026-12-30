@@ -20,6 +20,9 @@ blocking panel over them once the budget is spent.
   off, the window can widen but not narrow, and the lock cannot be cut short.
 
 - **Counts the time you save**, against how you used the same apps in the same hours before.
+- **Asks where that time went.** Working out, gaming, studying, or activities of your own. Graphs
+  show how much was saved, from which apps, and what it was put towards. Choose and order them
+  from the menu.
 - **A danfe.** The Himalayan monal, in 3D. It watches your finger, minds being poked in the eye, likes having its
   neck stroked, and will turn its back on you if you keep at it. Sounds can be switched
   off.
@@ -39,6 +42,11 @@ No Android Studio needed. Open this on the phone itself:
 
 From 0.7.0 on, a new version installs over the old one and keeps your settings. Version 0.6.0
 and earlier have to be uninstalled first, which clears them.
+
+The time you have saved is also kept in `Downloads/Danfe Watch/danfe-watch-progress.txt`, which
+stays on the phone if the app is uninstalled. To put it back after installing again, open the
+menu, tap **Restore my progress** and pick that file. On Android 9 and earlier, choose where to
+keep it from the menu first. The limits and the lock are not in the file.
 
 Every push also builds an APK in the **Actions** tab, but those are zipped and only
 downloadable while signed in to GitHub.

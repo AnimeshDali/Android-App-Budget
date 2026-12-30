@@ -9,8 +9,11 @@ package com.animeshdali.appbudget.ui
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -87,8 +90,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.animeshdali.appbudget.R
 import com.animeshdali.appbudget.data.Prefs
+import com.animeshdali.appbudget.data.ProgressFile
 import com.animeshdali.appbudget.ui.motion.DanpheBackdrop
 import com.animeshdali.appbudget.ui.motion.DanpheMood
 import com.animeshdali.appbudget.ui.motion.DanpheStage
@@ -97,12 +104,17 @@ import com.animeshdali.appbudget.ui.motion.danpheTouch
 import com.animeshdali.appbudget.ui.sound.LocalSpeaker
 import com.animeshdali.appbudget.ui.sound.Noise
 import com.animeshdali.appbudget.ui.sound.rememberSpeaker
+import com.animeshdali.appbudget.usage.Activities
 import com.animeshdali.appbudget.usage.BudgetSettings
 import com.animeshdali.appbudget.usage.BudgetStatus
 import com.animeshdali.appbudget.usage.BudgetStatusReader
+import com.animeshdali.appbudget.usage.DailyLedger
+import com.animeshdali.appbudget.usage.Progress
+import com.animeshdali.appbudget.usage.ProgressText
 import com.animeshdali.appbudget.usage.SavedReport
 import com.animeshdali.appbudget.usage.SavedTimeReader
 import com.animeshdali.appbudget.usage.SettingsGuard
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -145,6 +157,12 @@ private val S6 = 48.dp
 // For a question that sets its own width.
 private val WIDE = DialogProperties(usePlatformDefaultWidth = false)
 
+// For one with an answer half given, which a stray tap beside it should not throw away.
+private val WIDE_AND_KEPT = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)
+
+// The least saved time worth asking about.
+private const val LEAST_TO_SHARE = 60_000L
+
 // The bird's stage: how tall it is, and the most of the screen it may take up.
 private val STAGE = 232.dp
 private const val STAGE_SHARE = 0.27f
@@ -184,6 +202,18 @@ fun BudgetScreen(
     var choosingApps by remember { mutableStateOf(false) }
     var showingSaved by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<SavedReport?>(null) }
+    var sharing by remember { mutableStateOf(false) }
+    var customising by remember { mutableStateOf(false) }
+    // A progress file that has been picked and not yet put back, and whether one was no good.
+    var found by remember { mutableStateOf<Pair<Uri, Progress>?>(null) }
+    var wrongFile by remember { mutableStateOf(false) }
+
+    var log by remember { mutableStateOf(prefs.activityLog()) }
+    var graphs by remember { mutableStateOf(prefs.graphs()) }
+    var span by remember { mutableStateOf(prefs.span()) }
+    var asks by remember { mutableStateOf(prefs.asksOnOpening()) }
+    // What the progress file holds, once it has been written since the app was opened.
+    var kept by remember { mutableStateOf<String?>(null) }
 
     var sounds by remember { mutableStateOf(prefs.soundsOn()) }
     val speaker = rememberSpeaker(on = sounds)
@@ -251,6 +281,46 @@ fun BudgetScreen(
 
     val menu = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+
+    // Function that brings the progress file up to date, if there is anything new to put in it.
+    val keepProgress: suspend () -> Unit = {
+        val before = kept
+        kept = withContext(Dispatchers.IO) {
+            synchronized(Prefs.PROGRESS) {
+                val text = prefs.progress()?.takeIf { it.worthKeeping }?.let { ProgressText.write(it) }
+                if (text != null && text != before && ProgressFile.save(context, prefs, text)) text else before
+            }
+        }
+    }
+
+    // Function that gives saved time to activities, and puts it in the file straight away.
+    val share: (Map<Int, Long>) -> Unit = { amounts ->
+        log = Activities.give(log, DailyLedger.dateKey(System.currentTimeMillis(), TimeZone.getDefault()), amounts)
+        prefs.setActivityLog(log)
+        if (!bird.still) bird.motion.startle()
+        scope.launch { keepProgress() }
+    }
+    val addActivity: (String) -> Boolean = { name ->
+        Activities.add(log, name)?.let {
+            log = it
+            prefs.setActivityLog(it)
+        } != null
+    }
+
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file ->
+        if (file != null) {
+            scope.launch {
+                val progress = withContext(Dispatchers.IO) { ProgressFile.read(context, file)?.let { ProgressText.read(it) } }
+                if (progress == null) wrongFile = true else found = file to progress
+            }
+        }
+    }
+    val pickPlace = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ProgressFile.TYPE)) { file ->
+        if (file != null) {
+            ProgressFile.keepUsing(context, prefs, file)
+            scope.launch { keepProgress() }
+        }
+    }
     BackHandler(enabled = menu.isOpen) { scope.launch { menu.close() } }
 
     val listState = rememberLazyListState()
@@ -282,25 +352,40 @@ fun BudgetScreen(
 
     // Refresh the figures and the permission state while the screen is open. writeLedger is
     // left false, so opening the app never changes the record.
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            usageAccess = hasUsageAccess()
-            overlayAccess = hasOverlayPermission()
-            committed = prefs.loadSettings()
-            status = if (usageAccess) {
-                BudgetStatusReader.read(context, prefs, nowMillis = now, writeLedger = false)
-            } else {
-                null
+    //
+    // It stops while the app is out of sight and starts again each time it is opened, which is
+    // also when to ask where the saved time went.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var justOpened = true
+            while (true) {
+                now = System.currentTimeMillis()
+                usageAccess = hasUsageAccess()
+                overlayAccess = hasOverlayPermission()
+                committed = prefs.loadSettings()
+                status = if (usageAccess) {
+                    BudgetStatusReader.read(context, prefs, nowMillis = now, writeLedger = false)
+                } else {
+                    null
+                }
+                // Away from the main thread, because the first time it reads a week of the log.
+                val standing = status
+                saved = if (standing == null) {
+                    null
+                } else {
+                    withContext(Dispatchers.IO) { SavedTimeReader.read(context, prefs, standing, serviceOn, now) }
+                }
+                if (justOpened) {
+                    justOpened = false
+                    val busy = askingLock || choosingApps || showingSaved || customising || pickingStart || pickingEnd ||
+                        wrongFile || found != null || menu.isOpen
+                    val left = Activities.left(log, saved?.savedMillis ?: 0L)
+                    if (asks && !busy && left >= LEAST_TO_SHARE) sharing = true
+                }
+                keepProgress()
+                delay(REFRESH_MILLIS)
             }
-            // Away from the main thread, because the first time it reads a week of the log.
-            val standing = status
-            saved = if (standing == null) {
-                null
-            } else {
-                withContext(Dispatchers.IO) { SavedTimeReader.read(context, prefs, standing, serviceOn, now) }
-            }
-            delay(REFRESH_MILLIS)
         }
     }
 
@@ -326,6 +411,29 @@ fun BudgetScreen(
                     onSounds = {
                         sounds = it
                         prefs.setSoundsOn(it)
+                    },
+                    asks = asks,
+                    onAsks = {
+                        asks = it
+                        prefs.setAsksOnOpening(it)
+                    },
+                    onCustomise = {
+                        customising = true
+                        scope.launch { menu.close() }
+                    },
+                    kept = stringResource(
+                        when {
+                            !ProgressFile.findsItsOwnPlace && kept == null -> R.string.progress_from_file
+                            !ProgressFile.findsItsOwnPlace -> R.string.progress_kept_there
+                            kept == null -> R.string.progress_not_yet
+                            else -> R.string.progress_kept
+                        },
+                    ),
+                    onPlace = if (ProgressFile.findsItsOwnPlace) null else ({ pickPlace.launch(ProgressFile.NAME) }),
+                    onRestore = {
+                        scope.launch { menu.close() }
+                        // Some file apps lose track of what kind of file it is.
+                        pickFile.launch(arrayOf("text/*", "application/octet-stream"))
                     },
                     version = remember(context) { versionOf(context) },
                 )
@@ -523,8 +631,85 @@ fun BudgetScreen(
                     saved?.let { report ->
                         if (showingSaved) {
                             Dialog(onDismissRequest = { showingSaved = false }, properties = WIDE) {
-                                SavedPanel(report = report, onDone = { showingSaved = false })
+                                SavedPanel(
+                                    report = report,
+                                    log = log,
+                                    nameOf = { name -> apps.firstOrNull { it.packageName == name }?.label ?: name },
+                                    graphs = graphs,
+                                    span = span,
+                                    onSpan = {
+                                        span = it
+                                        prefs.setSpan(it)
+                                    },
+                                    onShare = if (Activities.left(log, report.savedMillis ?: 0L) < LEAST_TO_SHARE) {
+                                        null
+                                    } else {
+                                        {
+                                            showingSaved = false
+                                            sharing = true
+                                        }
+                                    },
+                                    onDone = { showingSaved = false },
+                                )
                             }
+                        }
+                        if (sharing) {
+                            Dialog(onDismissRequest = { sharing = false }, properties = WIDE_AND_KEPT) {
+                                SharePanel(
+                                    leftMillis = Activities.left(log, report.savedMillis ?: 0L),
+                                    log = log,
+                                    onAdd = addActivity,
+                                    onSubmit = {
+                                        sharing = false
+                                        share(it)
+                                    },
+                                    onClose = { sharing = false },
+                                )
+                            }
+                        }
+                    }
+                    if (customising) {
+                        Dialog(onDismissRequest = { customising = false }, properties = WIDE) {
+                            CustomisePanel(
+                                graphs = graphs,
+                                onGraphs = {
+                                    graphs = it
+                                    prefs.setGraphs(it)
+                                },
+                                log = log,
+                                onAdd = addActivity,
+                                onRemove = {
+                                    log = Activities.remove(log, it)
+                                    prefs.setActivityLog(log)
+                                },
+                                onDone = { customising = false },
+                            )
+                        }
+                    }
+                    found?.let { (file, progress) ->
+                        Dialog(onDismissRequest = { found = null }, properties = WIDE) {
+                            RestorePanel(
+                                inFile = progress,
+                                hereMillis = saved?.savedMillis,
+                                hereDays = saved?.days ?: 0,
+                                onRestore = {
+                                    found = null
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            synchronized(Prefs.PROGRESS) { prefs.restore(progress) }
+                                            ProgressFile.keepUsing(context, prefs, file)
+                                        }
+                                        log = prefs.activityLog()
+                                        kept = null
+                                    }
+                                },
+                                onDismiss = { found = null },
+                            )
+                        }
+                    }
+                    if (wrongFile) {
+                        Dialog(onDismissRequest = { wrongFile = false }, properties = WIDE) {
+                            WrongFilePanel(onDone = { wrongFile = false })
                         }
                     }
                     if (choosingApps) {
@@ -723,7 +908,7 @@ internal fun usedShare(left: Long?, total: Long): Float = when {
 // fractionUsed is how much of the allowance has gone, from 0 to 1.
 // track is the colour of the groove behind the arc, and used the colour of the filled part.
 @Composable
-private fun BudgetArc(fractionUsed: Float, track: Color, used: Color) {
+internal fun BudgetArc(fractionUsed: Float, track: Color, used: Color) {
     // It moves to where it is going rather than jumping there.
     val filled by animateFloatAsState(fractionUsed, tween(600), label = "arc")
     Canvas(
@@ -1052,9 +1237,9 @@ private fun TimeDialog(
 // no gap between them and no tick at the end.
 // Variables:
 // fraction is how much of the bar is filled, from 0 to 1.
+// filled is the colour of that part.
 @Composable
-private fun BudgetTrack(fraction: Float) {
-    val filled = MaterialTheme.colorScheme.primary
+internal fun BudgetTrack(fraction: Float, filled: Color = MaterialTheme.colorScheme.primary) {
     // outlineVariant, the role this palette keeps for hairlines and dividers, rather than
     // the highest surface step. A groove is a divider, and it is the lighter of the two.
     // Measured from the rendered pixels, the empty part of the track sits at 1.37:1
@@ -1088,7 +1273,7 @@ private fun BudgetTrack(fraction: Float) {
 // Function that draws the slider's thumb: a round dot, centred in a box tall enough to be
 // a touch target on its own.
 @Composable
-private fun BudgetThumb() {
+internal fun BudgetThumb(paint: Color = MaterialTheme.colorScheme.primary) {
     Box(
         modifier = Modifier.size(width = THUMB_SIZE, height = S6),
         contentAlignment = Alignment.Center,
@@ -1097,7 +1282,7 @@ private fun BudgetThumb() {
             Modifier
                 .size(THUMB_SIZE)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+                .background(paint),
         )
     }
 }
