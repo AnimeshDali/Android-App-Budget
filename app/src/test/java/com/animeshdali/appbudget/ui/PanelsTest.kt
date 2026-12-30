@@ -195,6 +195,12 @@ class PanelsTest {
 
     // ---- Sharing out the time that was saved ---------------------------------------------
 
+    // Its button stays put at the foot, so there is nothing to scroll.
+    private fun submit() {
+        compose.onNodeWithText("Submit").performClick()
+        settle()
+    }
+
     private var log by mutableStateOf(Activities.startWith(listOf("Working out", "Gaming", "Studying")))
 
     private fun share(minutes: Long) = compose.setContent {
@@ -217,7 +223,7 @@ class PanelsTest {
         // Asks for all of it, and gets what the first left.
         slide(1, 24f)
         slide(2, 24f)
-        press("Submit")
+        submit()
         assertEquals(listOf("0:15 1:9"), done)
     }
 
@@ -232,7 +238,7 @@ class PanelsTest {
         compose.onNodeWithContentDescription("Add it").performClick()
         settle()
         slide(3, 24f)
-        press("Submit")
+        submit()
         assertEquals(listOf("3:24"), done)
     }
 
@@ -265,7 +271,7 @@ class PanelsTest {
         val prefs = open()
         waitFor("Where did your saved time go?")
         slide(0, 60f)
-        press("Submit")
+        submit()
         assertEquals(60L * 60_000L, prefs.activityLog().shares.single().millis)
         compose.onNodeWithText("Where did your saved time go?").assertDoesNotExist()
         // Nothing is left, so the time saved no longer offers to share it out.
